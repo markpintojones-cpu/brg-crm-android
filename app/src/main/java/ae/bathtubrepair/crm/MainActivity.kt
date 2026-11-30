@@ -109,15 +109,20 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
-        web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        setContentView(web)
-        // Android 15 draws apps edge to edge: keep the CRM clear of the status bar, the navigation bar and the keyboard.
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+        web.layoutParams = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        // The page sits in a frame that keeps it clear of the status bar, the navigation bar and the keyboard
+        // (Android 15 draws apps edge to edge, and a WebView ignores its own padding).
+        val frame = android.widget.FrameLayout(this)
+        frame.setBackgroundColor(0xFFFFFFFF.toInt())
+        frame.addView(web)
+        setContentView(frame)
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             WindowInsetsCompat.CONSUMED
         }
+        androidx.core.view.WindowCompat.getInsetsController(window, frame).isAppearanceLightStatusBars = true
         window.decorView.setBackgroundColor(0xFFFFFFFF.toInt())
 
         with(web.settings) {
