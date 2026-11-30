@@ -21,6 +21,14 @@ android {
     }
 
     signingConfigs {
+        // Test builds: one fixed test key (Android's standard test password), so each new test build installs over
+        // the last one. Not used for the Play Store, which has its own secret key.
+        getByName("debug") {
+            storeFile = file("test-signing.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (ks != null) {
             create("release") {
                 storeFile = file(ks)
@@ -38,6 +46,7 @@ android {
             resValue("string", "app_name", "BRG CRM")
         }
         debug {
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".test"
             versionNameSuffix = "-test"
             resValue("string", "app_name", "BRG CRM Test")

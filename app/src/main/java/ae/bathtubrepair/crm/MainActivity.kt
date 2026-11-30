@@ -159,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else if (intent?.action == ACTION_CHANGE_SERVER || server.isEmpty()) showSetup() else openCrm()
         if (savedInstanceState == null && intent?.action == ACTION_DUTY_SETTING) web.post { dutySetting() }
+        Updater.check(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -184,6 +185,11 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Updater.check(this)
     }
 
     override fun onPause() {
