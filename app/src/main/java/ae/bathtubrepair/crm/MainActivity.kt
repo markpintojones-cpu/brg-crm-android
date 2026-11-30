@@ -35,6 +35,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.graphics.drawable.IconCompat
 import java.io.File
 import java.text.SimpleDateFormat
@@ -101,6 +103,14 @@ class MainActivity : AppCompatActivity() {
         web = WebView(this)
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(web)
+        // Android 15 draws apps edge to edge: keep the CRM clear of the status bar, the navigation bar and the keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+        window.decorView.setBackgroundColor(0xFFFFFFFF.toInt())
 
         with(web.settings) {
             javaScriptEnabled = true
@@ -110,8 +120,10 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             allowContentAccess = true
-            loadWithOverviewMode = true
             useWideViewPort = true
+            loadWithOverviewMode = false
+            textZoom = 100 // the CRM sizes its own text; the phone's font-size setting would break its layout
+            setSupportZoom(false)
             setSupportMultipleWindows(false)
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             userAgentString = "$userAgentString BRGCRMApp/${BuildConfig.VERSION_NAME}"
