@@ -90,6 +90,14 @@ class MainActivity : AppCompatActivity() {
         grantMedia(req)
     }
 
+    private var pendingDuty: Triple<String, String, Int>? = null
+    private val askDuty = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        val d = pendingDuty ?: return@registerForActivityResult
+        pendingDuty = null
+        if (DutyService.hasLocation(this)) DutyService.start(this, d.first, d.second, d.third)
+        else toast("Location is off for this app, so the office only sees you while the app is open.")
+    }
+
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (fileCallback != null) openChooser(cameraAllowed = ok, captureOnly = pendingCaptureOnly, multiple = pendingMultiple, accept = pendingAccept)
     }
@@ -145,11 +153,27 @@ class MainActivity : AppCompatActivity() {
         server = prefs.getString("server", null) ?: BuildConfig.DEFAULT_SERVER
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else if (intent?.action == ACTION_CHANGE_SERVER || server.isEmpty()) showSetup() else openCrm()
+        if (savedInstanceState == null && intent?.action == ACTION_DUTY_SETTING) web.post { dutySetting() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == ACTION_CHANGE_SERVER) showSetup()
+        if (intent.action == ACTION_DUTY_SETTING) dutySetting()
+    }
+
+    /** Long-press shortcut "Location sharing": ask again (it starts at the next check-in or when the app reloads). */
+    private fun dutySetting() {
+        val on = prefs.getBoolean("duty_on", false)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Location sharing")
+            .setMessage(if (on) "Your location is being shared because you are checked in. It stops when you check out." else "Share your location with the office while you are checked in?")
+            .setPositiveButton(if (on) "Stop now" else "Turn on") { _, _ ->
+                if (on) { DutyService.stop(this); prefs.edit().putString("duty_consent", "no").apply() }
+                else { prefs.edit().putString("duty_consent", "").apply(); if (!currentUrl.startsWith("file:")) web.reload() }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -381,8 +405,52 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun toast(msg: String) = runOnUiThread { this@MainActivity.toast(msg) }
 
+        /** Called by the CRM when the person checks in (and on every app start while checked in, with a fresh key). */
+        @JavascriptInterface
+        fun startDuty(trackUrl: String, nonce: String, minutes: String) = runOnUiThread {
+            val page = Uri.parse(currentUrl)
+            val target = Uri.parse(trackUrl)
+            if (!isOurs(page) || !isOurs(target) || nonce.isBlank()) return@runOnUiThread
+            beginDuty(trackUrl, nonce, minutes.toIntOrNull() ?: 2)
+        }
+
+        /** Called by the CRM at check-out. */
+        @JavascriptInterface
+        fun stopDuty() = runOnUiThread {
+            if (prefs.getBoolean("duty_on", false)) DutyService.stop(this@MainActivity)
+        }
+
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
+    }
+
+    /* On-duty location: explained clearly before the first use (Google Play requires this), then asks Android. */
+    private fun beginDuty(url: String, nonce: String, minutes: Int) {
+        when (prefs.getString("duty_consent", "")) {
+            "no" -> return
+            "yes" -> requestDutyPermissions(url, nonce, minutes)
+            else -> androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Share your location while on duty?")
+                .setMessage("While you are checked in, BRG CRM sends your location to the office every few minutes, also when the phone is locked or you use other apps (for example Google Maps). The office sees it on the live map to plan jobs and pick-ups.\n\nIt stops when you check out. A notification shows whenever it is on, and you can stop it from there.")
+                .setPositiveButton("Allow") { _, _ ->
+                    prefs.edit().putString("duty_consent", "yes").apply()
+                    requestDutyPermissions(url, nonce, minutes)
+                }
+                .setNegativeButton("Not now") { _, _ ->
+                    prefs.edit().putString("duty_consent", "no").apply()
+                    toast("OK. The office only sees your location while the app is open. To change this, press and hold the app icon and choose Location sharing.")
+                }
+                .setCancelable(false)
+                .show()
+        }
+    }
+
+    private fun requestDutyPermissions(url: String, nonce: String, minutes: Int) {
+        val need = mutableListOf<String>()
+        if (!DutyService.hasLocation(this)) { need += Manifest.permission.ACCESS_FINE_LOCATION; need += Manifest.permission.ACCESS_COARSE_LOCATION }
+        if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) need += Manifest.permission.POST_NOTIFICATIONS
+        if (need.isEmpty()) DutyService.start(this, url, nonce, minutes)
+        else { pendingDuty = Triple(url, nonce, minutes); askDuty.launch(need.toTypedArray()) }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
@@ -395,12 +463,19 @@ class MainActivity : AppCompatActivity() {
                 .setIcon(IconCompat.createWithResource(this, R.drawable.ic_settings))
                 .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_CHANGE_SERVER))
                 .build()
-            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(s))
+            val d = ShortcutInfoCompat.Builder(this, "duty")
+                .setShortLabel("Location sharing")
+                .setLongLabel("Location sharing while on duty")
+                .setIcon(IconCompat.createWithResource(this, R.drawable.ic_settings))
+                .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_DUTY_SETTING))
+                .build()
+            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(s, d))
         } catch (e: Exception) { /* launcher without shortcuts */ }
     }
 
     companion object {
         const val ACTION_CHANGE_SERVER = "ae.bathtubrepair.crm.CHANGE_SERVER"
+        const val ACTION_DUTY_SETTING = "ae.bathtubrepair.crm.DUTY_SETTING"
 
         /** Added to CRM pages: share sheet, file names for in-page downloads, and a flag so the CRM knows it is in the app. */
         private const val SHIM = """(function(){if(window.__brgShim)return;window.__brgShim=1;window.BRG_IN_APP=1;
