@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS everywhere, except plain HTTP is allowed so the test build can open the CRM on a PC in the office network.
+     When the CRM is on crm.bathtubrepair.ae (HTTPS), set cleartextTrafficPermitted to false. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+</network-security-config>

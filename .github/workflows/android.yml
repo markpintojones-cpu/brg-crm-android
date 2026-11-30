@@ -1,0 +1,50 @@
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS: ${{ secrets.BRG_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build test APK
+        env:
+          BRG_VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon assembleDebug
+
+      # Play Store build: only when the signing key has been added as repository secrets.
+      - name: Prepare signing key
+        if: ${{ env.KS != '' }}
+        run: echo "$KS" | base64 -d > "$RUNNER_TEMP/brg.jks"
+      - name: Build Play Store bundle
+        if: ${{ env.KS != '' }}
+        env:
+          BRG_KEYSTORE_FILE: ${{ runner.temp }}/brg.jks
+          BRG_KEYSTORE_PASSWORD: ${{ secrets.BRG_KEYSTORE_PASSWORD }}
+          BRG_KEY_ALIAS: ${{ secrets.BRG_KEY_ALIAS }}
+          BRG_KEY_PASSWORD: ${{ secrets.BRG_KEY_PASSWORD }}
+          BRG_VERSION_CODE: ${{ github.run_number }}
+          BRG_DEFAULT_SERVER: https://crm.bathtubrepair.ae
+        run: gradle --no-daemon bundleRelease assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brg-crm-apk-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error

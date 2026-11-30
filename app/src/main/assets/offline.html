@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRG CRM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f5f6fd;color:#132345;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:#fff;border:1px solid #e2e5f4;border-radius:18px;padding:26px 22px;width:100%;max-width:420px;text-align:center}
+h1{font-size:21px;margin:10px 0 6px}p{margin:0 0 8px;color:#536584;font-size:14px}code{background:#eef0fb;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+button{width:100%;font:inherit;font-weight:700;border:0;border-radius:10px;min-height:48px;margin-top:12px;background:#5b3cc4;color:#fff}.alt{background:#eef0fb;color:#5b3cc4}
+ul{text-align:left;color:#536584;font-size:14px;padding-left:20px}
+</style></head><body>
+<div class="card">
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#5b3cc4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M3 3l18 18"/></svg>
+  <h1>Can't reach the CRM</h1>
+  <p>Address: <code id="s"></code></p>
+  <p id="w"></p>
+  <ul><li>Check the phone has internet or is on the office Wi-Fi.</li><li>If the CRM is on a PC, the PC must be on, with Laragon started.</li></ul>
+  <button id="r">Try again</button>
+  <button class="alt" id="c">Change server address</button>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById('s').textContent = q.get('server') || '(not set)';
+document.getElementById('w').textContent = q.get('why') || '';
+document.getElementById('r').onclick = () => BRGApp.retry();
+document.getElementById('c').onclick = () => BRGApp.changeServer();
+</script>
+</body></html>
