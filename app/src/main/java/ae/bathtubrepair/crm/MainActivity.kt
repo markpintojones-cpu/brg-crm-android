@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -108,6 +109,8 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Screenshots and screen recording are blocked unless the CRM says this login may take them (office staff).
+        if (prefs.getBoolean("secure", true)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         web = WebView(this)
         web.layoutParams = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         // The page sits in a frame that keeps it clear of the status bar, the navigation bar and the keyboard
@@ -433,6 +436,15 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
+
+        /** Called by the CRM after sign-in: true for technicians and drivers (no screenshots), false for the office. */
+        @JavascriptInterface
+        fun setSecure(on: Boolean) = runOnUiThread {
+            if (!isOurs(Uri.parse(currentUrl))) return@runOnUiThread
+            prefs.edit().putBoolean("secure", on).apply()
+            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     /* On-duty location: explained clearly before the first use (Google Play requires this), then asks Android. */
