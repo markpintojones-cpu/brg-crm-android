@@ -8,10 +8,13 @@ sleep 8
 adb exec-out screencap -p > one.png
 adb emu gsm call 0500000017; sleep 5; adb emu gsm cancel 0500000017; sleep 9
 # Pretend the phone is connected, with a made-up customer, to see the real screens (the CRM answers 401 to this key).
-adb shell "run-as $P sh -c 'mkdir -p shared_prefs files'"
 adb shell am force-stop $P
-echo '<?xml version="1.0" encoding="utf-8"?><map><string name="key">smoke</string><long name="from" value="99999999999999"/></map>' | adb shell "run-as $P sh -c 'cat > shared_prefs/calls.xml'"
-echo '{"today":"2030-01-01","customers":[["500000017","Sample Customer",1,"SR-0001",1,"Crack repair","Scheduled"]],"staff":[],"ignored":[],"missed":[{"id":1,"phone":"+971500000017","hits":1,"at":"2030-01-01 10:00:00"}],"invoices":[],"leads":[],"reminders":[],"last":{},"templates":[],"services":[],"people":[]}' | adb shell "run-as $P sh -c 'cat > files/crm.json'"
+echo '<?xml version="1.0" encoding="utf-8"?><map><string name="key">smoke</string><long name="from" value="99999999999999"/></map>' > calls.xml
+echo '{"today":"2030-01-01","customers":[["500000017","Sample Customer",1,"SR-0001",1,"Crack repair","Scheduled"]],"staff":[],"ignored":[],"missed":[{"id":1,"phone":"+971500000017","hits":1,"at":"2030-01-01 10:00:00"}],"invoices":[],"leads":[],"reminders":[],"last":{},"templates":[],"services":[],"people":[]}' > crm.json
+adb push calls.xml crm.json /data/local/tmp/ && adb shell chmod 644 /data/local/tmp/calls.xml /data/local/tmp/crm.json
+adb shell run-as $P mkdir -p shared_prefs files
+adb shell run-as $P cp /data/local/tmp/calls.xml shared_prefs/calls.xml
+adb shell run-as $P cp /data/local/tmp/crm.json files/crm.json
 adb shell settings put global http_proxy 127.0.0.1:9; sleep 2 # no internet for the app, so the made-up key is not refused
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
 sleep 6
@@ -21,7 +24,7 @@ adb emu gsm cancel 0500000017; sleep 6
 adb exec-out screencap -p > two.png
 adb shell input tap 320 2250 || true; sleep 2
 adb exec-out screencap -p > three.png
-echo "KEY KEPT: $(adb shell "run-as $P cat shared_prefs/calls.xml" | grep -c smoke)"
+echo "KEY KEPT: $(adb shell run-as $P cat shared_prefs/calls.xml | grep -c smoke || true)"
 adb shell dumpsys package $P | grep -E "READ_CALL_LOG|READ_PHONE_STATE" | head -4
 adb logcat -d > log.txt
 grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.txt | head -5 || true
