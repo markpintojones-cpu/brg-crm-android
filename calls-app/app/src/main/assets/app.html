@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>BRG Calls</title>
+<style>
+:root{--p:#5B3CC4;--pt:#5B3CC4;--tint:#EEEAFB;--ink:#17142B;--mut:#5E5A73;--page:#F5F4FB;--card:#fff;--line:#E6E3F5;--soft:#F1F0F6;--ok:#0F6B42;--okb:#E3F6EC;--warn:#8A5000;--warnb:#FFF3DC;--bad:#B42318;--badb:#FDECEA}
+@media (prefers-color-scheme:dark){:root{--pt:#B9A8FF;--tint:#2C2549;--ink:#F3F1FB;--mut:#B4AFC9;--page:#14121D;--card:#1E1B2A;--line:#332F45;--soft:#2A2638;--ok:#7FDBAE;--okb:#14382A;--warn:#F3C77A;--warnb:#3B2E14;--bad:#FF9C92;--badb:#43201D}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--page);display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:left}
+main{flex:1;overflow-y:auto;padding:14px 16px 24px}
+h1{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:2px 0 12px}
+h2{font-size:15px;font-weight:700;margin:20px 0 8px}
+p{margin:0}.m{color:var(--mut);font-size:13.5px}.sm{font-size:12.5px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px;font-weight:600;color:var(--mut);position:relative}
+nav button[aria-current=true]{color:var(--pt)}
+nav i{position:absolute;top:5px;left:calc(50% + 6px);background:#B42318;color:#fff;font:700 11px/17px system-ui;min-width:17px;padding:0 4px;border-radius:9px;text-align:center}
+.hero{background:var(--p);color:#fff;border-radius:20px;padding:18px}
+.hero b.n{display:block;font-size:21px;font-weight:800;letter-spacing:-.02em;margin:4px 0 2px;overflow-wrap:anywhere}
+.hero .say{background:#4A2FA8;border-radius:12px;padding:10px 12px;margin:12px 0}
+.row2{display:flex;gap:8px;margin-top:12px}.row2>*{flex:1}
+.b{min-height:50px;border-radius:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;text-align:center;border:1px solid var(--line);background:var(--card);width:100%}
+.b.p{background:var(--p);border-color:var(--p);color:#fff}.b.w{background:#fff;border-color:#fff;color:#432A9C}.b.g{background:none;border-color:#A996EA;color:#fff}.b.wa{color:var(--ok);background:var(--okb);border-color:var(--okb)}.b:disabled{opacity:.55}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.it{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 14px;border-bottom:1px solid var(--line);width:100%}
+.it:last-child{border-bottom:0}.it .t{flex:1;min-width:0;display:block}.it b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .t span{display:block;color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it b.bad{color:var(--bad)}.ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--pt);background:var(--tint);flex:none}
+.d{width:30px;color:var(--mut);display:grid;place-items:center;flex:none}.d.bad{color:var(--bad)}.d.ok{color:var(--ok)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.c{min-height:42px;padding:0 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;white-space:nowrap;flex:none}
+.c[aria-pressed=true]{background:var(--p);border-color:var(--p);color:#fff}
+.wrap{display:flex;flex-wrap:wrap;gap:8px}
+.in{width:100%;min-height:50px;border-radius:13px;border:1px solid var(--line);background:var(--card);padding:10px 14px;outline-color:var(--p)}textarea.in{min-height:84px;resize:none}
+label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.note{padding:12px 14px;border-radius:14px;background:var(--warnb);color:var(--warn);margin-bottom:12px;font-size:14px}.note .b{margin-top:10px}
+.empty{padding:26px 18px;text-align:center;color:var(--mut)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mut);font-size:12px;font-weight:600}
+.back{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;margin:-4px 0 6px}
+.sheet{position:fixed;inset:0;background:rgba(10,8,20,.55);display:flex;align-items:flex-end;z-index:5}.sheet[hidden]{display:none}
+.sheet>div{background:var(--page);width:100%;max-height:92%;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 16px 18px}
+.sheet h1{font-size:20px;margin:0 0 4px}
+#toast{position:fixed;left:16px;right:16px;bottom:84px;background:#17142B;color:#fff;border:1px solid #4b4661;border-radius:14px;padding:13px 16px;z-index:9}#toast[hidden]{display:none}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}.keys button{height:58px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:24px;font-weight:600;text-align:center}
+.num{font-size:28px;font-weight:700;text-align:center;letter-spacing:.02em}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kp div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px}.kp b{display:block;font-size:20px;font-weight:800}.kp span{font-size:12.5px;color:var(--mut)}
+.sw{width:50px;height:30px;border-radius:99px;background:var(--mut);position:relative;flex:none}.sw:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;left:3px}.sw.on{background:var(--p)}.sw.on:after{left:23px}
+.auto{background:var(--tint);border-radius:16px;padding:14px;margin-bottom:12px}
+</style></head><body>
+<main id="app"></main><nav id="nav"></nav><div class="sheet" id="sheet" hidden></div><div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const I={call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',today:'<path d="M4 6h16M4 12h10M4 18h7"/><path d="m16 17 2 2 4-4"/>',log:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',pad:'<path d="M6 5h.01M12 5h.01M18 5h.01M6 12h.01M12 12h.01M18 12h.01M6 19h.01M12 19h.01M18 19h.01" stroke-width="3.4"/>',leads:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 5v6M14 8h6"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',in:'<path d="M18 6 7 17M7 9v8h8"/>',out:'<path d="M6 18 17 7M9 7h8v8"/>',missed:'<path d="m4 7 7 7 9-9M4 13V7h6"/>',no:'<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>',back:'<path d="m15 5-7 7 7 7"/>',go:'<path d="m9 5 7 7-7 7"/>',del:'<path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S={},D=null,L=[],CT=null,tab='today',page=null,f={k:'all',sim:0,q:'',st:'All',days:7},pad='',auto=null,pend=store.get('pend',null),sel={},T=0;
+const wait={};let rid=0;
+const api=(p,b)=>new Promise((ok,no)=>{const i=++rid;wait[i]=(c,x)=>{if(c===200)ok(x);else{if(c===401)load();no(Error(x.message||'The CRM did not answer. Try again.'))}};Native.api(i,p,JSON.stringify(b||{}))});
+window.onReply=(i,c,x)=>{const w=wait[i];delete wait[i];let o={};try{o=JSON.parse(x)}catch(e){}if(w)w(c,o)};
+const tail=n=>String(n||'').replace(/\D/g,'').slice(-9);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(T);T=setTimeout(()=>t.hidden=true,3800)};
+const aed=n=>'AED '+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const two=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`,hm=d=>two(d.getHours())+':'+two(d.getMinutes());
+const dur=s=>s>=3600?`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`:s>=60?`${Math.floor(s/60)}m ${s%60}s`:s+'s';
+const dt=s=>new Date(String(s).replace(' ','T'));
+const when=d=>{d=new Date(d);if(isNaN(d))return'';return(ymd(d)===ymd(new Date())?'Today ':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ')+hm(d)};
+const nice=n=>{const d=String(n).replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^971/,'+971').replace(/^0(?=\d{8,9}$)/,'+971');return d.replace(/^\+971(\d{1,2})(\d{3})(\d{4})$/,'+971 $1 $2 $3')};
+/* ---- data ---- */
+let CM={},SM={},IG=new Set();
+function index(){CM={};SM={};IG=new Set();if(!D)return;D.customers.forEach(c=>CM[c[0]]=c);D.staff.forEach(s=>SM[s[0]]=s[1]);D.ignored.forEach(t=>IG.add(t))}
+const nameOf=(n,cached)=>{const t=tail(n);return(CM[t]&&CM[t][1])||(SM[t]&&SM[t]+' (staff)')||cached||''};
+function readLog(){try{L=JSON.parse(Native.calls(60)).map(r=>({id:r[0],n:r[1],name:r[2],k:r[3],at:r[4],s:r[5],sim:r[6],t:tail(r[1])}))}catch(e){L=[]}}
+function load(){S=JSON.parse(Native.state());const x=Native.saved();try{D=x?JSON.parse(x):null}catch(e){D=null}if(!S.connected)D=null;index();readLog();draw()}
+let fetching=false;async function refresh(loud){if(!S.connected||fetching)return;fetching=true;try{D=await api('data');index();if(loud)toast('Up to date')}catch(e){if(loud||!D)toast(e.message)}fetching=false;draw()}
+/* A list of people to call, most urgent first. One line per number. */
+function queue(){if(!D)return[];const seen=new Set(),q=[],now=Date.now(),t0=D.today;
+ const add=x=>{const t=tail(x.phone);if(!t||seen.has(t)||IG.has(t)||SM[t])return;seen.add(t);q.push(x)};
+ const doneToday=p=>{const l=D.last[tail(p)];return l&&l[0]!=='Note'&&String(l[2]).slice(0,10)===t0};
+ const future=new Set(D.reminders.filter(r=>r.ts*1000>now).map(r=>tail(r.phone)));
+ D.reminders.filter(r=>r.ts*1000<=now).forEach(r=>add({kind:'reminder',ref:r.id,name:nameOf(r.phone,r.name),phone:r.phone,why:'Reminder '+when(r.ts*1000)+(r.note?': '+r.note:''),say:'I am calling you back as promised.'}));
+ D.missed.forEach(m=>add({kind:'missed',ref:m.id,name:nameOf(m.phone),phone:m.phone,why:`Missed call ${when(dt(m.at))}${m.hits>1?`, ${m.hits} times`:''}`,say:'Sorry we missed your call. How can we help you?'}));
+ D.invoices.forEach(i=>{if(!doneToday(i.phone)&&!future.has(tail(i.phone)))add({kind:'invoice',ref:i.zcid,name:i.name,phone:i.phone,why:`${aed(i.owed)}, ${i.count} invoice${i.count>1?'s':''}, ${i.late} days late`,say:`I'm calling about ${i.count>1?i.count+' open invoices':'invoice '+(i.numbers[0]||'')}, total ${aed(i.owed)}. When can we expect the payment?`})});
+ D.leads.forEach(l=>{if(!doneToday(l.phone)&&!future.has(tail(l.phone)))add(leadItem(l))});
+ return q}
+const leadItem=l=>({kind:'lead',ref:l.id||'',name:l.name,phone:l.phone,why:[l.ref,l.stage,l.service].filter(Boolean).join(', '),say:l.stage==='Quote sent'?'I am calling about the quotation we sent you. Do you have any questions?':'Thank you for contacting us. Can you tell me more about the repair you need?'});
+const HEAD={reminder:'Reminders due',missed:'Missed calls',invoice:'Late invoices',lead:'Enquiries and quotations'};
+/* ---- screens ---- */
+const callBtn=(p,n,i)=>`<button class="ic" data-a="call" data-p="${esc(p)}" data-n="${esc(n)}"${i==null?'':` data-i="${i}"`} aria-label="Call ${esc(n||p)}">${svg('call')}</button>`;
+const item=(p,n,sub,o={})=>`<div class="it">${o.icon||''}<button class="t" data-a="person" data-p="${esc(p)}" data-n="${esc(n)}"><b class="${o.bad?'bad':''}">${esc(n||nice(p))}</b><span>${sub}</span></button>${callBtn(p,n,o.i)}</div>`;
+let Q=[];
+function vToday(){Q=queue();if(!D)return'<h1>Today</h1><div class="list"><div class="empty">Loading your CRM…</div></div>';
+ const a=Q[0],up=D.app&&D.app.v>S.build?`<div class="note">A newer version of BRG Calls is ready.<button class="b" data-a="web" data-u="${esc(D.app.url)}">Download update</button></div>`:'';
+ if(!a)return`<h1>Today</h1>${up}<div class="list"><div class="empty"><b>Nobody left to call</b><br>New missed calls and reminders show here.</div></div>`;
+ let h=`<h1>Today</h1>${up}${autoBar()}<div class="hero"><span>${esc(HEAD[a.kind])}</span><b class="n">${esc(a.name||nice(a.phone))}</b><span>${esc(a.why)}</span><p class="say">“Hello, this is Bathtub Repair UAE. ${esc(a.say)}”</p><div class="row2"><button class="b w" data-a="call" data-i="0" data-p="${esc(a.phone)}" data-n="${esc(a.name)}">${svg('call')}Call</button><button class="b g" data-a="person" data-p="${esc(a.phone)}" data-n="${esc(a.name)}">Details</button></div></div>`;
+ if(!auto&&Q.length>1)h+=`<div class="row2"><button class="b" data-a="autoask">Call all ${Q.length}, one after another</button></div>`;
+ for(const k in HEAD){const g=Q.map((x,i)=>[x,i]).filter(([x,i])=>x.kind===k&&i);if(g.length)h+=`<h2>${HEAD[k]} (${g.length})</h2><div class="list">${g.map(([x,i])=>item(x.phone,x.name,esc(x.why),{i})).join('')}</div>`}
+ return h+(D.invoices.length?'<p class="m sm" style="margin-top:12px">Check that a payment has not already arrived before you call.</p>':'')}
+function autoBar(){if(!auto)return'';const n=auto.q[auto.i];if(!n)return'';return`<div class="auto"><b>${auto.left?`Calling ${esc(n.name||nice(n.phone))} in ${auto.left}`:`Next: ${esc(n.name||nice(n.phone))}`}</b><p class="m">${auto.i+1} of ${auto.q.length}. ${esc(n.why)}</p><div class="row2"><button class="b p" data-a="autogo">Call now</button>${auto.left?'<button class="b" data-a="autopause">Pause</button>':''}<button class="b" data-a="autoskip">Skip</button><button class="b" data-a="autostop">Stop</button></div></div>`}
+/* call log, one line per number */
+function groups(){const g={},o=[];L.forEach(c=>{const k=c.t||'?'+c.id;if(!g[k]){g[k]={...c,all:[]};o.push(g[k])}g[k].all.push(c)});return o}
+const isMiss=c=>c.k==='missed'||c.k==='rejected';
+const back=g=>{const m=g.all.find(isMiss);return m&&!g.all.some(c=>c.at>m.at&&(c.k==='in'||c.k==='out')&&c.s>0)};
+const never=g=>g.all.some(c=>c.k==='out')&&!g.all.some(c=>c.s>0&&(c.k==='in'||c.k==='out'));
+const FL=[['all','All'],['missed','Missed'],['back','Not called back'],['never','Never answered'],['in','Incoming'],['out','Outgoing']];
+const KI={in:['in','ok','Incoming'],out:['out','','Outgoing'],missed:['missed','bad','Missed'],rejected:['no','bad','Declined'],blocked:['no','','Blocked']};
+function logList(){let g=groups();if(f.sim)g=g.filter(x=>x.all.some(c=>c.sim===f.sim));
+ if(f.k==='missed')g=g.filter(x=>x.all.some(isMiss));if(f.k==='back')g=g.filter(x=>x.n&&back(x)&&!SM[x.t]);if(f.k==='never')g=g.filter(never);if(f.k==='in'||f.k==='out')g=g.filter(x=>x.all.some(c=>c.k===f.k));
+ const q=f.q.trim().toLowerCase(),qd=q.replace(/\D/g,'').replace(/^0/,'');if(q)g=g.filter(x=>nameOf(x.n,x.name).toLowerCase().includes(q)||(qd&&x.n.replace(/\D/g,'').includes(qd)));
+ let day='',h='',open=false;g.slice(0,200).forEach(x=>{const c=(f.k==='in'||f.k==='out')?x.all.find(y=>y.k===f.k):f.k==='missed'||f.k==='back'?x.all.find(isMiss):x;const d=ymd(new Date(c.at));if(d!==day){day=d;if(open)h+='</div>';open=true;h+=`<h2>${d===ymd(new Date())?'Today':new Date(c.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</h2><div class="list">`}
+  const i=KI[c.k],cm=CM[x.t];h+=x.n?item(x.n,nameOf(x.n,x.name),[i[2]+(c.s?' '+dur(c.s):''),c.sim?'SIM '+c.sim:'',hm(new Date(c.at)),x.all.length>1?x.all.length+' calls':'',cm&&cm[3]?esc(cm[3]):''].filter(Boolean).join(' · '),{bad:isMiss(c),icon:`<span class="d ${i[1]}">${svg(i[0])}</span>`}):`<div class="it"><span class="d ${i[1]}">${svg(i[0])}</span><span class="t"><b>Hidden number</b><span>${hm(new Date(c.at))}</span></span></div>`});
+ return h?h+'</div>':'<div class="list"><div class="empty">No calls here.</div></div>'}
+const chip=(on,a,v,l)=>`<button class="c" data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
+function vLog(){if(!S.calls)return'<h1>Calls</h1>'+permNote();const two=S.sims.length>1;
+ return`<h1>Calls</h1><input class="in" id="q" type="search" placeholder="Search name or number" value="${esc(f.q)}" style="margin-bottom:12px"><div class="chips">${FL.map(([k,l])=>chip(f.k===k,'fk',k,l)).join('')}</div>${two?`<div class="chips">${chip(!f.sim,'fsim',0,'Both SIMs')}${S.sims.map(s=>chip(f.sim===s.slot,'fsim',s.slot,`SIM ${s.slot} ${s.label}`)).join('')}</div>`:''}<div id="ll">${logList()}</div>`}
+const permNote=()=>`<div class="note">Allow the app to see your calls and to ring numbers.<button class="b" data-a="ask" data-v="calls">Allow</button></div><p class="m">If Android does not ask, open <button data-a="appset" style="text-decoration:underline;font-weight:700">app settings</button>, then Permissions, and allow Phone and Call logs.</p>`;
+function padHits(){const q=pad.replace(/\D/g,'').replace(/^0/,'');if(q.length<3)return'';const s=new Set(),o=[];const add=(n,nm)=>{const t=tail(n);if(o.length<4&&!s.has(t)&&n.replace(/\D/g,'').includes(q)){s.add(t);o.push([n,nm])}};L.forEach(c=>add(c.n,nameOf(c.n,c.name)));if(D)D.customers.forEach(c=>add('0'+c[0],c[1]));return o.length?`<div class="list">${o.map(([n,m])=>item(n,m,esc(nice(n)))).join('')}</div>`:''}
+const vPad=()=>`<h1>Keypad</h1><div id="ph">${padHits()}</div><p class="num" id="pn" style="margin-top:12px;min-height:42px">${esc(pad)}</p><div class="keys">${'123456789*0#'.split('').map(k=>`<button data-a="key" data-v="${k}">${k}</button>`).join('')}</div><div class="row2"><button class="b" data-a="key" data-v="+">+</button><button class="b p" data-a="padcall">${svg('call')}Call</button><button class="b" data-a="key" data-v="del" aria-label="Delete">${svg('del')}</button></div>`;
+function vLeads(){if(!D)return'<h1>Leads</h1><div class="list"><div class="empty">Loading your CRM…</div></div>';const st=['All',...new Set(D.leads.map(l=>l.stage))];if(!st.includes(f.st))f.st='All';const r=D.leads.filter(l=>f.st==='All'||l.stage===f.st);
+ return`<h1>Leads</h1><button class="b p" data-a="lead" data-p="" data-n="">Add enquiry</button><div class="chips" style="margin-top:12px">${st.map(s=>chip(f.st===s,'fst',s,s)).join('')}</div><div class="list">${r.length?r.map(l=>{const x=D.last[tail(l.phone)];return item(l.phone,l.name,esc([l.ref,f.st==='All'?l.stage:'',l.service].filter(Boolean).join(' · ')+(x?` · ${x[0]}`:'')))}).join(''):'<div class="empty">No open enquiries.</div>'}</div>`}
+const line=(a,t,s,x='')=>`<button class="it" data-a="${a}" ${x} style="padding-right:14px"><span class="t"><b>${t}</b><span style="white-space:normal">${s}</span></span><span class="m">${svg('go')}</span></button>`;
+const tog=(k,t,s,on)=>`<button class="it" data-a="tog" data-v="${k}" role="switch" aria-checked="${!!on}" style="padding-right:14px"><span class="t"><b>${t}</b><span style="white-space:normal">${s}</span></span><span class="sw ${on?'on':''}"></span></button>`;
+function vMenu(){const sp=store.get('simpref','same');
+ return`<h1>Menu</h1><div class="list">${line('page','Call numbers','Calls, talk time and missed calls','data-v="stats"')}${line('page','Reminders',D?`${D.reminders.length} waiting`:'','data-v="rem"')}${line('page','Message templates','Ready WhatsApp and SMS texts','data-v="tpl"')}${line('page','Contacts',"This phone's contacts",'data-v="contacts"')}${line('page','Not customers','Numbers kept off your lists','data-v="ign"')}</div>
+ <h2>SIM cards</h2>${S.sims.length?`<div class="list">${S.sims.map(s=>tog('sim'+s.slot,`SIM ${s.slot} ${esc(s.label)}`,'Send missed calls on this SIM to the CRM',s.on)).join('')}</div>`:'<p class="m">No SIM card found.</p>'}${S.sims.length>1?`<label class="l">Call customers with</label><div class="wrap">${chip(sp==='same','simpref','same','The SIM they used')}${chip(sp==='ask','simpref','ask','Ask me')}${S.sims.map(s=>chip(sp===String(s.slot),'simpref',s.slot,'SIM '+s.slot)).join('')}</div>`:''}
+ <h2>Helpers</h2><div class="list">${tog('caller','Show who is calling','Customer name and job when the phone rings',S.caller)}${tog('pc','Dial from the computer','Press Call on phone in the CRM while this app is open',store.get('pc',false))}</div>${S.notify?'':`<div class="note" style="margin-top:12px">Notifications are off, so reminders and caller names can't show.<button class="b" data-a="ask" data-v="notify">Allow notifications</button></div>`}
+ <h2>Open in the CRM</h2><div class="list">${line('web','WhatsApp inbox','Customer chats','data-u="https://bathtubrepair.ae/crm/#wainbox"')}${line('web','Collections','Who owes what','data-u="https://bathtubrepair.ae/crm/#collect"')}${line('web','Expenses','Bills and receipts','data-u="https://bathtubrepair.ae/crm/#expenses"')}${line('web','Everything else','Jobs, tasks, attendance, leave, live map','data-u="https://bathtubrepair.ae/crm/"')}</div>
+ <h2>App</h2><div class="list">${line('sync','Refresh now','Get the newest list from the CRM')}${S.battery?'':line('battery','Keep it running','Set BRG Calls to not optimised, so no missed call is lost')}${line('disc','Disconnect this phone','Removes the CRM list from this phone')}</div><p class="m sm" style="margin-top:14px">Version ${esc(S.version)}. Powered by Buzz Bee Studio</p>`}
+const vConnect=()=>`<h1>BRG Calls</h1><p class="m">Connect this phone to your CRM. In the CRM open Follow-up calls, then Phone, then Get a code.</p><label class="l" for="code">8-digit code</label><input class="in num" id="code" inputmode="numeric" maxlength="9" autocomplete="off"><div class="row2"><button class="b p" data-a="pair">Connect</button></div><p class="m" style="margin-top:16px">Missed calls are sent to the CRM: the number and the time. Results, notes and enquiries you save here go there too. Your customer list is kept on this phone so names can show. Your other calls and your contacts stay on this phone.</p>`;
+/* ---- pages ---- */
+const head=t=>`<button class="back" data-a="back">${svg('back')}${esc(t)}</button>`;
+let H={};
+function vPerson(p){const t=tail(p.phone),c=CM[t],h=H[t],mine=L.filter(x=>x.t===t),r=D&&D.reminders.filter(x=>tail(x.phone)===t);
+ let o=head('Calls')+`<h1 style="margin-bottom:2px">${esc(p.name||nice(p.phone))}</h1><p class="m">${esc(nice(p.phone))}${c&&c[3]?` · ${esc(c[3])} ${esc(c[6])}`:''}${IG.has(t)?' · Not a customer':''}</p>
+ <div class="row2"><button class="b p" data-a="call" data-p="${esc(p.phone)}" data-n="${esc(p.name)}">${svg('call')}Call</button><button class="b wa" data-a="msg" data-v="wa">WhatsApp</button><button class="b" data-a="msg" data-v="sms">SMS</button></div>
+ <div class="row2"><button class="b" data-a="res">Result or reminder</button><button class="b" data-a="lead" data-p="${esc(p.phone)}" data-n="${esc(p.name)}">Add enquiry</button></div>
+ <div class="wrap" style="margin-top:10px"><button class="c" data-a="copy">Copy number</button><button class="c" data-a="contact">Save contact</button>${D&&D.people.length?'<button class="c" data-a="give">Make a task</button>':''}<button class="c" data-a="ign">${IG.has(t)?'Put back on lists':'Not a customer'}</button></div>`;
+ if(r&&r.length)o+=`<h2>Reminder</h2><div class="list">${r.map(remRow).join('')}</div>`;
+ if(h&&h.err)o+=`<p class="m" style="margin-top:16px">${esc(h.err)}</p>`;else if(!h&&S.connected)o+='<p class="m" style="margin-top:16px">Loading CRM history…</p>';
+ if(h&&!h.err){if(h.jobs.length)o+=`<h2>Jobs</h2><div class="list">${h.jobs.map(j=>line('web',`${esc(j.ref)} ${esc(j.service)}`,esc([j.stage,j.area,j.date].filter(Boolean).join(' · ')),`data-u="https://bathtubrepair.ae/crm/#job-${+j.id}"`)).join('')}</div>`;
+  if(h.invoices.length)o+=`<h2>Open invoices</h2><div class="list">${h.invoices.map(i=>`<div class="it"><span class="t"><b>${esc(i.number)}</b><span>${esc(i.date)}</span></span><b style="padding-right:8px">${aed(i.balance)}</b></div>`).join('')}</div>`;
+  if(h.notes.length)o+=`<h2>Results and notes</h2><div class="list">${h.notes.map(n=>`<div class="it"><span class="t"><b>${esc(n.outcome)}</b><span style="white-space:normal">${esc(n.note)}${n.note?'<br>':''}${when(dt(n.at))}${n.remind?`, call again ${when(dt(n.remind))}`:''}</span></span></div>`).join('')}</div>`}
+ if(mine.length)o+=`<h2>Calls on this phone (${mine.length})</h2><div class="list">${mine.slice(0,40).map(x=>{const i=KI[x.k];return`<div class="it"><span class="d ${i[1]}">${svg(i[0])}</span><span class="t"><b>${i[2]}${x.s?' '+dur(x.s):x.k==='out'?', no answer':''}</b><span>${when(x.at)}${x.sim?' · SIM '+x.sim:''}</span></span></div>`}).join('')}</div>`;
+ return o}
+const remRow=r=>`<div class="it"><button class="t" data-a="person" data-p="${esc(r.phone)}" data-n="${esc(r.name)}"><b>${esc(nameOf(r.phone,r.name)||nice(r.phone))}</b><span>${when(r.ts*1000)}${r.note?' · '+esc(r.note):''}</span></button><button class="c" data-a="remdone" data-v="${r.id}">Done</button></div>`;
+function vStats(){const from=new Date();from.setHours(0,0,0,0);const t0=+from-(f.days-1)*864e5,c=L.filter(x=>x.at>=t0&&(!f.sim||x.sim===f.sim)),n=k=>c.filter(x=>x.k===k).length,talk=c.reduce((a,x)=>a+x.s,0),miss=n('missed')+n('rejected'),g=groups().filter(x=>x.at>=t0&&(!f.sim||x.all.some(y=>y.sim===f.sim)));
+ const by={};c.forEach(x=>{const d=ymd(new Date(x.at));by[d]=by[d]||{c:0,m:0,s:0};by[d].c++;by[d].s+=x.s;if(isMiss(x))by[d].m++});
+ return head('Menu')+`<h1>Call numbers</h1><div class="chips">${[[1,'Today'],[7,'7 days'],[30,'30 days'],[60,'60 days']].map(([v,l])=>chip(f.days===v,'days',v,l)).join('')}</div>${S.sims.length>1?`<div class="chips">${chip(!f.sim,'fsim',0,'Both SIMs')}${S.sims.map(s=>chip(f.sim===s.slot,'fsim',s.slot,'SIM '+s.slot)).join('')}</div>`:''}
+ <div class="kp"><div><b>${c.length}</b><span>Calls</span></div><div><b>${dur(talk)}</b><span>Talk time</span></div><div><b>${miss}</b><span>Missed</span></div><div><b>${n('in')}</b><span>Incoming</span></div><div><b>${n('out')}</b><span>Outgoing</span></div><div><b>${g.filter(x=>x.n&&back(x)&&!SM[x.t]).length}</b><span>Not called back</span></div></div>
+ <h2>By day</h2><div class="list">${Object.keys(by).sort().reverse().map(d=>`<div class="it"><span class="t"><b>${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</b><span>${by[d].c} calls · ${by[d].m} missed</span></span><span class="m" style="padding-right:8px">${dur(by[d].s)}</span></div>`).join('')||'<div class="empty">No calls in this time.</div>'}</div>`}
+const vRem=()=>head('Menu')+`<h1>Reminders</h1><div class="list">${D&&D.reminders.length?D.reminders.map(remRow).join(''):'<div class="empty">No reminders. Set one after a call, or from any number.</div>'}</div>`;
+const vTpl=()=>head('Menu')+`<h1>Message templates</h1><p class="m" style="margin-bottom:12px">{name} becomes the customer's name. You press Send in WhatsApp yourself.</p><div class="list">${D?D.templates.map((t,i)=>line('tpled',esc(t.t),esc(t.b),`data-v="${i}"`)).join(''):''}</div><div class="row2"><button class="b" data-a="tpled" data-v="-1">Add template</button></div>`;
+function ctList(){const q=(f.cq||'').toLowerCase();const r=(CT||[]).filter(c=>!q||c[0].toLowerCase().includes(q)||c[1].replace(/\D/g,'').includes(q.replace(/\D/g,'')||'~')).slice(0,150);return r.length?r.map(c=>item(c[1],c[0],esc(c[1]))).join(''):'<div class="empty">No contacts found.</div>'}
+function vContacts(){if(!S.contacts)return head('Menu')+'<h1>Contacts</h1><div class="note">Allow contacts to search and call them here. They stay on this phone.<button class="b" data-a="ask" data-v="contacts">Allow</button></div>';if(!CT)try{CT=JSON.parse(Native.contacts())}catch(e){CT=[]}return head('Menu')+`<h1>Contacts</h1><input class="in" id="cq" type="search" placeholder="Search name or number" value="${esc(f.cq||'')}" style="margin-bottom:12px"><div class="list" id="cl">${ctList()}</div>`}
+const vIgn=()=>head('Menu')+`<h1>Not customers</h1><p class="m" style="margin-bottom:12px">Missed calls from these numbers are not listed. Staff numbers saved in the CRM are left out by themselves.</p><div class="list">${D&&D.ignored.length?D.ignored.map(t=>`<div class="it"><span class="t"><b>${esc(nice('0'+t))}</b></span><button class="c" data-a="unign" data-v="${esc(t)}">Put back</button></div>`).join(''):'<div class="empty">None yet. Open a number and tap Not a customer.</div>'}</div>`;
+const PG={person:()=>vPerson(page),stats:vStats,rem:vRem,tpl:vTpl,contacts:vContacts,ign:vIgn};
+let lastKey='';
+function draw(){const key=page?page.v+(page.phone||''):tab,m=$('#app'),y=m.scrollTop,fo=document.activeElement&&document.activeElement.id;
+ if(!S.connected){$('#nav').hidden=true;$('#nav').innerHTML='';if(!$('#code'))m.innerHTML=vConnect();return}
+ m.innerHTML=(page?PG[page.v]():((!S.calls||!S.dial)&&tab==='today'?permNote():'')+{today:vToday,log:vLog,pad:vPad,leads:vLeads,menu:vMenu}[tab]());m.scrollTop=key===lastKey?y:0;lastKey=key;
+ if(fo&&(fo==='q'||fo==='cq')&&$('#'+fo)){const i=$('#'+fo);i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+ const n=D?queue().length:0;$('#nav').hidden=false;$('#nav').innerHTML=[['today','Today'],['log','Calls'],['pad','Keypad'],['leads','Leads'],['menu','Menu']].map(([k,l])=>`<button data-a="tab" data-v="${k}" aria-current="${tab===k}">${svg(k)}${l}${k==='today'&&n?`<i>${n}</i>`:''}</button>`).join('')}
+const openPage=(v,o)=>{page={v,...o,from:page&&page.v!==v?page:null};draw()};
+async function person(phone,name){const t=tail(phone);openPage('person',{phone,name:nameOf(phone,name)});if(!S.connected||t.length<8)return;try{H[t]=await api('history',{phone})}catch(e){H[t]={err:e.message}}if(page&&page.v==='person'&&tail(page.phone)===t)draw()}
+/* ---- sheets ---- */
+const sheet=h=>{const s=$('#sheet');s.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;s.hidden=false};
+const shut=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML='';sel={}};
+const isOpen=()=>!$('#sheet').hidden;
+function call(p,n,it){if(!S.dial&&!S.calls){Native.ask('calls');return}const two=S.sims.length>1,pr=store.get('simpref','same');let s=0;
+ if(two){if(pr==='ask')s=-1;else if(pr==='same'){const l=L.find(c=>c.t===tail(p)&&c.sim);s=l&&S.sims.some(x=>x.slot===l.sim)?l.sim:-1}else s=+pr}
+ if(s===-1){sheet(`<h1>Call with which SIM?</h1><p class="m">${esc(n||nice(p))}</p>${S.sims.map(x=>`<div class="row2"><button class="b" data-a="simcall" data-v="${x.slot}">SIM ${x.slot} ${esc(x.label)}</button></div>`).join('')}<div class="row2"><button class="b" data-a="shut">Cancel</button></div>`);sel={p,n,it};return}
+ ring(p,n,it,s)}
+function ring(p,n,it,s){shut();if(auto)stopClock();pend={p,n:n||'',kind:it?it.kind:'',ref:it?it.ref:'',at:Date.now()};store.set('pend',pend);if(!Native.dial(p,s)){pend=null;store.set('pend',null);toast('The call could not be started.')}}
+/* After a call: Android writes the call in its log a moment after it ends. */
+async function after(){if(!pend||isOpen())return;const me=pend;for(let i=0;i<4;i++){readLog();const c=L.find(x=>x.t===tail(me.p)&&x.k==='out'&&x.at>=me.at-8000);if(c){me.s=c.s;me.found=true;break}await new Promise(r=>setTimeout(r,900));if(pend!==me)return}
+ if(Date.now()-me.at>6*36e5){pend=null;store.set('pend',null);return}if(!isOpen())result(me)}
+const OUT={spoke:'Spoke to them',interested:'Interested',promised:'Promised to pay',later:'Call back later',no_answer:'No answer',says_paid:'Says already paid',dispute:'Disputes invoice',not_interested:'Not interested',wrong_number:'Wrong number',note:'Only a note'};
+function result(x,manual){const inv=x.kind==='invoice',ks=inv?['spoke','promised','no_answer','later','says_paid','dispute','wrong_number']:['spoke','interested','no_answer','later','not_interested','wrong_number'];if(manual)ks.push('note');
+ sheet(`<h1>${manual?'Result or reminder':'How did the call go?'}</h1><p class="m">${esc(x.n||nice(x.p))}${x.found?' · '+(x.s?dur(x.s):'not answered'):''}</p><div class="wrap" style="margin-top:14px" id="outs"></div><label class="l" for="rn">Note</label><textarea class="in" id="rn" maxlength="400" placeholder="What did they say?"></textarea><label class="l">Remind me to call again</label><div class="wrap" id="rems"></div><input class="in" id="rd" type="datetime-local" style="margin-top:8px" aria-label="Reminder date and time"><div class="row2"><button class="b p" data-a="save">Save</button><button class="b wa" data-a="savewa">Save, then WhatsApp</button></div><div class="row2"><button class="b" data-a="nores">${manual?'Cancel':'Skip'}</button></div>`);
+ sel={x,manual,ks,o:manual?'note':x.found&&!x.s?'no_answer':'spoke',r:''};marks()}
+const rq=()=>{const n=new Date(),at=(d,h)=>{const z=new Date(n);z.setDate(z.getDate()+d);z.setHours(h,0,0,0);return z},h1=new Date(+n+36e5);return[['none','No reminder',null],['h','In 1 hour',h1],['t','Tomorrow 10:00',at(1,10)],['3','In 3 days',at(3,10)],['7','In a week',at(7,10)]]};
+function marks(){$('#outs').innerHTML=sel.ks.map(k=>chip(sel.o===k,'o',k,OUT[k])).join('');$('#rems').innerHTML=rq().map(([k,l])=>chip((sel.r||'none')===k,'r',k,l)).join('')}
+async function save(wa){const x=sel.x,man=sel.manual,rd=$('#rd').value;if(['later','promised'].includes(sel.o)&&!rd){toast(sel.o==='promised'?'Choose the date they promised to pay.':'Choose when to call back.');return}
+ const b=document.querySelectorAll('#sheet .b');b.forEach(e=>e.disabled=true);try{await api('result',{phone:x.p,name:x.n,outcome:sel.o,note:$('#rn').value.trim(),remind_at:rd?rd.replace('T',' '):'',kind:x.kind==='reminder'?'':x.kind,ref:String(x.ref||'')});const no=sel.o==='no_answer';shut();if(!man){pend=null;store.set('pend',null)}delete H[tail(x.p)];toast('Saved in the CRM');if(wa){if(auto)auto.hold=true;msgs('wa',x.p,x.n,no?'Tried to call':'')}else if(!man)next(x.found);if(page&&page.v==='person')person(page.phone,page.name);refresh()}catch(e){b.forEach(z=>z.disabled=false);toast(e.message)}}
+function msgs(k,p,n,first){const l=D?D.templates.map((t,i)=>[t,i]):[];l.sort((a,b)=>(b[0].t===first)-(a[0].t===first));sheet(`<h1>${k==='wa'?'WhatsApp':'SMS'} to ${esc(n||nice(p))}</h1><p class="m" style="margin-bottom:12px">Choose a text. You press Send yourself.</p><div class="list">${l.map(([t,i])=>line('send',esc(t.t),esc(fill(t.b,n)),`data-v="${i}"`)).join('')}${line('send','Empty message','Write it yourself','data-v="-1"')}</div><div class="row2"><button class="b" data-a="shut">Cancel</button></div>`);sel={k,p,n}}
+const fill=(b,n)=>b.replace(/\s*\{name\}/g,n&&!/^[+\d]/.test(n)?' '+n:'').trim();
+function leadForm(p,n){sheet(`<h1>Add enquiry</h1><p class="m">Saved in your CRM. The customer gets no automatic message.</p><label class="l" for="ln">Name</label><input class="in" id="ln" value="${esc(n)}"><label class="l" for="lp">Mobile</label><input class="in" id="lp" inputmode="tel" value="${esc(p)}"><label class="l" for="ls">Service</label><select class="in" id="ls"><option value="">Not sure yet</option>${D?D.services.map(s=>`<option>${esc(s)}</option>`).join(''):''}</select><label class="l" for="le">Emirate</label><select class="in" id="le">${['Dubai','Sharjah','Abu Dhabi','Ajman','Umm Al Quwain','Ras Al Khaimah','Fujairah'].map(e=>`<option>${e}</option>`).join('')}</select><label class="l" for="la">Area</label><input class="in" id="la"><label class="l" for="lo">Note</label><textarea class="in" id="lo"></textarea><div class="row2"><button class="b p" data-a="leadsave">Save enquiry</button><button class="b" data-a="shut">Cancel</button></div>`)}
+/* ---- calling one after another ---- */
+let clock=0;const stopClock=()=>{clearInterval(clock);clock=0;if(auto)auto.left=0};
+function startAuto(){auto={q:queue(),i:0,left:0};shut();const a=auto.q[0];if(a)call(a.phone,a.name,a)}
+function next(sure){if(!auto)return;auto.i++;if(auto.i>=auto.q.length){auto=null;toast('That was the last one.');draw();return}page=null;tab='today';if(!sure){draw();return}auto.left=5;draw();clearInterval(clock);clock=setInterval(()=>{if(!auto||isOpen()){stopClock();draw();return}auto.left--;if(auto.left<=0){stopClock();const a=auto.q[auto.i];call(a.phone,a.name,a)}draw()},1000)}
+/* ---- taps ---- */
+const A={
+ tab(b){tab=b.dataset.v;page=null;if(tab==='log')readLog();draw()},
+ back(){onBack()},shut(){shut();if(auto&&auto.hold){auto.hold=false;next(false)}},
+ call(b){const it=b.dataset.i!=null?Q[+b.dataset.i]:(page&&page.v==='person'?queue().find(q=>tail(q.phone)===tail(b.dataset.p)):queue().find(q=>tail(q.phone)===tail(b.dataset.p)));call(b.dataset.p,b.dataset.n,it)},
+ simcall(b){const x=sel;ring(x.p,x.n,x.it,+b.dataset.v)},
+ person(b){person(b.dataset.p,b.dataset.n)},page(b){openPage(b.dataset.v)},
+ fk(b){f.k=b.dataset.v;draw()},fsim(b){f.sim=+b.dataset.v;draw()},fst(b){f.st=b.dataset.v;draw()},days(b){f.days=+b.dataset.v;draw()},
+ key(b){const v=b.dataset.v;pad=v==='del'?pad.slice(0,-1):(pad+v).slice(0,18);$('#pn').textContent=pad;$('#ph').innerHTML=padHits()},
+ padcall(){if(pad.length<3){toast('Type a number first.');return}call(pad,nameOf(pad))},
+ ask(b){Native.ask(b.dataset.v)},appset(){Native.settings('app')},battery(){Native.settings('battery')},
+ web(b){if(!Native.open('web',b.dataset.u,''))toast('Could not open it.')},
+ sync(){toast('Refreshing…');refresh(true)},
+ tog(b){const k=b.dataset.v;if(k==='pc')store.set('pc',!store.get('pc',false));else Native.set(k,!(k==='caller'?S.caller:S.sims.find(s=>'sim'+s.slot===k).on));S=JSON.parse(Native.state());draw()},
+ simpref(b){store.set('simpref',b.dataset.v);draw()},
+ disc(){sheet(`<h1>Disconnect this phone?</h1><p class="m">Missed calls stop going to the CRM, and the customer list is removed from this phone.</p><div class="row2"><button class="b p" data-a="discyes">Disconnect</button><button class="b" data-a="shut">Cancel</button></div>`)},
+ discyes(){shut();Native.disconnect();pend=null;store.set('pend',null);auto=null;page=null;H={};tab='today';load()},
+ async pair(b){const c=$('#code').value.replace(/\D/g,'');if(c.length!==8){toast('Type the 8 digits from the CRM.');return}b.disabled=true;b.textContent='Connecting…';const i=++rid;wait[i]=(k,x)=>{if(k===200){load();refresh();if(!S.calls)Native.ask('calls')}else{toast(x.message);b.disabled=false;b.textContent='Connect'}};Native.pair(i,c)},
+ msg(b){msgs(b.dataset.v,page.phone,page.name)},
+ send(b){const t=+b.dataset.v>=0?fill(D.templates[+b.dataset.v].b,sel.n):'',x=sel;let p=nice(x.p).replace(/[^\d+]/g,'');shut();if(!Native.open(x.k,p,t))toast(x.k==='wa'?'WhatsApp could not be opened.':'Messages could not be opened.');if(auto&&auto.hold){auto.hold=false;next(false)}},
+ res(){const q=queue().find(x=>tail(x.phone)===tail(page.phone));result({p:page.phone,n:page.name,kind:q?q.kind:'',ref:q?q.ref:''},true)},
+ o(b){sel.o=b.dataset.v;if(['later','promised'].includes(sel.o)&&!$('#rd').value){sel.r='t';setR('t')}marks()},
+ r(b){sel.r=b.dataset.v;setR(sel.r);marks()},
+ save(){save(false)},savewa(){save(true)},
+ nores(){const x=sel.x,m=sel.manual;shut();if(!m){pend=null;store.set('pend',null);next(false);draw()}},
+ lead(b){leadForm(b.dataset.p,/^[+\d]/.test(b.dataset.n)?'':b.dataset.n)},
+ async leadsave(b){b.disabled=true;try{const r=await api('lead',{name:$('#ln').value.trim(),phone:$('#lp').value.trim(),service:$('#ls').value,emirate:$('#le').value,area:$('#la').value.trim(),notes:$('#lo').value.trim()});shut();toast(`Saved as ${r.ref}`);H={};refresh();if(page&&page.v==='person')person(page.phone,page.name)}catch(e){b.disabled=false;toast(e.message)}},
+ copy(){Native.copy(nice(page.phone));toast('Number copied')},contact(){if(!Native.open('contact',page.phone,/^[+\d]/.test(page.name)?'':page.name))toast('Contacts could not be opened.')},
+ async ign(b){const on=!IG.has(tail(page.phone));b.disabled=true;try{await api('ignore',{phone:page.phone,on});toast(on?'Kept off your lists':'Back on your lists');await refresh()}catch(e){b.disabled=false;toast(e.message)}},
+ async unign(b){b.disabled=true;try{await api('ignore',{phone:'0'+b.dataset.v,on:false});await refresh()}catch(e){b.disabled=false;toast(e.message)}},
+ give(){sheet(`<h1>Make a task</h1><p class="m">Call ${esc(page.name||nice(page.phone))}. It shows in Tasks in the CRM.</p><label class="l" for="tu">For</label><select class="in" id="tu">${D.people.map(p=>`<option value="${+p.id}">${esc(p.name)}</option>`).join('')}</select><label class="l" for="tn">What to say or do</label><textarea class="in" id="tn"></textarea><div class="row2"><button class="b p" data-a="givesave">Save task</button><button class="b" data-a="shut">Cancel</button></div>`)},
+ async givesave(b){b.disabled=true;try{await api('task',{user:+$('#tu').value,phone:page.phone,note:$('#tn').value.trim()});shut();toast('Task saved')}catch(e){b.disabled=false;toast(e.message)}},
+ async remdone(b){b.disabled=true;try{await api('reminder-done',{id:+b.dataset.v});await refresh()}catch(e){b.disabled=false;toast(e.message)}},
+ tpled(b){const i=+b.dataset.v,t=i>=0?D.templates[i]:{t:'',b:''};sheet(`<h1>${i>=0?'Edit template':'New template'}</h1><label class="l" for="tt">Name</label><input class="in" id="tt" maxlength="60" value="${esc(t.t)}"><label class="l" for="tb">Message</label><textarea class="in" id="tb" style="min-height:150px" maxlength="1000">${esc(t.b)}</textarea><div class="row2"><button class="b p" data-a="tplsave" data-v="${i}">Save</button>${i>=0?`<button class="b" data-a="tpldel" data-v="${i}">Delete</button>`:''}<button class="b" data-a="shut">Cancel</button></div>`)},
+ tplsave(b){const i=+b.dataset.v,n={t:$('#tt').value.trim(),b:$('#tb').value.trim()};if(!n.t||!n.b){toast('Write a name and a message.');return}const l=D.templates.slice();if(i>=0)l[i]=n;else l.push(n);tplPut(l)},
+ tpldel(b){const l=D.templates.slice();l.splice(+b.dataset.v,1);tplPut(l)},
+ autoask(){const h=new Date().getHours(),late=h<9||h>=18;sheet(`<h1>Call one after another</h1><p class="m">${queue().length} people. After each call you save the result, then the next call starts by itself after 5 seconds. You do the talking, and you can pause at any time.</p>${late?'<div class="note" style="margin:12px 0 0">It is outside 9 am to 6 pm. UAE rules allow sales calls only in those hours.</div>':''}<div class="row2"><button class="b p" data-a="autostart">${late?'Start anyway':'Start'}</button><button class="b" data-a="shut">Cancel</button></div>`)},
+ autostart(){startAuto()},autogo(){const a=auto.q[auto.i];call(a.phone,a.name,a)},autopause(){stopClock();draw()},autoskip(){stopClock();next(false)},autostop(){stopClock();auto=null;draw()}
+};
+const setR=k=>{const x=rq().find(r=>r[0]===k)[2];$('#rd').value=x?ymd(x)+'T'+hm(x):''};
+const tplPut=async l=>{try{const r=await api('templates',{list:l});D.templates=r.templates;shut();toast('Saved');draw()}catch(e){toast(e.message)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b)});
+document.addEventListener('input',e=>{const i=e.target;if(i.id==='q'){f.q=i.value;$('#ll').innerHTML=logList()}if(i.id==='cq'){f.cq=i.value;$('#cl').innerHTML=ctList()}if(i.id==='rd'){sel.r='own';marks()}});
+window.onBack=()=>{if(isOpen()){if(sel.x&&!sel.manual)A.nores();else A.shut();return true}if(page){page=page.from||null;draw();return true}if(S.connected&&tab!=='today'){tab='today';draw();return true}return false};
+window.onNative=n=>{if(n==='open'){const p=Native.opened();if(p){shut();person(p,nameOf(p))}}if(n==='perms'){CT=null;load()}if(n==='resume'){S=JSON.parse(Native.state());readLog();if(!isOpen()&&!['code','rn'].includes(document.activeElement&&document.activeElement.id))draw();after()}if(n==='synced'){if(S.connected)refresh()}if(n==='pause')stopClock()};
+/* a number pressed in the CRM on the computer */
+setInterval(async()=>{if(document.hidden||!S.connected||isOpen()||pend||!store.get('pc',false))return;try{const r=await api('dial');if(r.phone){sheet(`<h1>Call ${esc(r.name||nice(r.phone))}?</h1><p class="m">Sent from your computer</p><div class="row2"><button class="b p" data-a="call" data-p="${esc(r.phone)}" data-n="${esc(r.name)}">${svg('call')}Call</button><button class="b" data-a="shut">Cancel</button></div>`)}}catch(e){}},6000);
+load();if(S.connected)refresh();if(pend)after();
+</script></body></html>

@@ -1,168 +1,211 @@
 package ae.bathtubrepair.calls
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.InputType
-import android.text.format.DateUtils
-import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.concurrent.thread
 
-/** One screen: connect the phone, give the two permissions, see that it works, open the call list. */
+/**
+ * The screens are one local page (assets/app.html). It can't open any website or reach the internet itself:
+ * everything goes through the small bridge below, and the CRM key never leaves the Kotlin side.
+ */
 class MainActivity : Activity() {
 
-    private val purple = 0xFF5B3CC4.toInt()
-    private val ink = 0xFF17142B.toInt()
-    private val muted = 0xFF5E5A73.toInt()
-    private lateinit var box: LinearLayout
-    private var asked = false
+    private lateinit var web: WebView
+    private var ready = false
+    private var openNumber = ""
 
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(24)) }
-        val scroll = ScrollView(this).apply { setBackgroundColor(0xFFF5F4FB.toInt()); isFillViewport = true; addView(box) }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION")
-            v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
-            insets
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(getColor(R.color.page))
+        web = WebView(this)
+        web.setBackgroundColor(getColor(R.color.page))
+        frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(frame)
+        frame.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                android.view.WindowInsets.CONSUMED
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                @Suppress("DEPRECATION")
+                insets.consumeSystemWindowInsets()
+            }
         }
-        setContentView(scroll)
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            textZoom = 100
+            setSupportZoom(false)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = true
+            override fun onPageFinished(view: WebView, url: String) { ready = true; if (openNumber.isNotEmpty()) event("open") }
+        }
+        web.addJavascriptInterface(Bridge(), "Native")
+        openNumber = intent?.getStringExtra("number") ?: ""
+        web.loadUrl("file:///android_asset/app.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openNumber = intent.getStringExtra("number") ?: ""
+        if (openNumber.isNotEmpty()) event("open")
     }
 
     override fun onResume() {
         super.onResume()
-        draw()
-        if (CallSync.connected(this) && CallSync.allowed(this)) {
-            CallSync.regular(this)
-            check(false)
-        }
+        CallSync.regular(this)
+        event("resume")
+        thread { try { CallSync.sync(applicationContext) } catch (e: Exception) { } ; runOnUiThread { event("synced") } }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        event("pause")
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        web.evaluateJavascript("window.onBack?onBack():false") { if (it != "true") finish() }
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        draw()
+        event("perms")
     }
 
-    private fun check(loud: Boolean) {
-        thread {
-            val ok = try { CallSync.sync(applicationContext) } catch (e: Exception) { false }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (loud || !CallSync.connected(this)) draw()
-                if (loud) say(if (ok) "Checked. The CRM is up to date." else "Could not reach the CRM. It will try again by itself.")
+    private fun event(name: String) {
+        if (ready && !isDestroyed) web.evaluateJavascript("window.onNative&&onNative(${JSONObject.quote(name)})", null)
+    }
+
+    private fun answer(id: Int, code: Int, body: JSONObject) = runOnUiThread {
+        if (!isDestroyed) web.evaluateJavascript("onReply($id,$code,${JSONObject.quote(body.toString())})", null)
+    }
+
+    private fun go(i: Intent): Boolean = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
+
+    private inner class Bridge {
+        private val ctx get() = this@MainActivity
+
+        @JavascriptInterface
+        fun state(): String {
+            val p = CallSync.prefs(ctx)
+            val sims = JSONArray()
+            Phone.sims(ctx).forEach { sims.put(JSONObject().put("slot", it.slot).put("label", it.label).put("on", CallSync.simOn(ctx, it.slot))) }
+            return JSONObject().put("connected", CallSync.connected(ctx)).put("calls", CallSync.allowed(ctx)).put("dial", Phone.has(ctx, Manifest.permission.CALL_PHONE))
+                .put("contacts", Phone.has(ctx, Manifest.permission.READ_CONTACTS)).put("notify", Notify.allowed(ctx))
+                .put("battery", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName))
+                .put("caller", !p.getBoolean("no_caller", false)).put("sims", sims).put("version", BuildConfig.VERSION_NAME).put("build", BuildConfig.VERSION_CODE).toString()
+        }
+
+        @JavascriptInterface
+        fun calls(days: Int): String = try { Phone.calls(ctx, days.coerceIn(1, 120)).toString() } catch (e: Exception) { "[]" }
+
+        @JavascriptInterface
+        fun contacts(): String = try { Phone.contacts(ctx).toString() } catch (e: Exception) { "[]" }
+
+        @JavascriptInterface
+        fun saved(): String = (if (CallSync.connected(ctx)) Cache.load(ctx) else null)?.toString() ?: ""
+
+        @JavascriptInterface
+        fun opened(): String { val n = openNumber; openNumber = ""; return n }
+
+        @JavascriptInterface
+        fun dial(number: String, slot: Int): Boolean = Phone.dial(ctx, number, slot)
+
+        @JavascriptInterface
+        fun set(name: String, on: Boolean) {
+            val key = when (name) { "caller" -> "no_caller"; "sim1" -> "sim_off_1"; "sim2" -> "sim_off_2"; else -> return }
+            CallSync.prefs(ctx).edit().putBoolean(key, !on).apply()
+        }
+
+        @JavascriptInterface
+        fun api(id: Int, path: String, body: String) {
+            thread {
+                val r = try {
+                    if (!Regex("[a-z-]{2,30}").matches(path)) CallSync.Reply(400, JSONObject())
+                    else CallSync.app(applicationContext, path, JSONObject(body))
+                } catch (e: Exception) { CallSync.Reply(0, JSONObject().put("message", "No connection to the CRM. Check the internet.")) }
+                answer(id, r.code, r.body)
+            }
+        }
+
+        @JavascriptInterface
+        fun pair(id: Int, code: String) {
+            thread {
+                val err = CallSync.pair(applicationContext, code)
+                if (err == null) CallSync.regular(applicationContext)
+                answer(id, if (err == null) 200 else 400, JSONObject().put("message", err ?: ""))
+            }
+        }
+
+        @JavascriptInterface
+        fun disconnect() = CallSync.disconnect(ctx)
+
+        @JavascriptInterface
+        fun ask(what: String) = runOnUiThread {
+            val l = when (what) {
+                "calls" -> listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE) +
+                    (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList())
+                "contacts" -> listOf(Manifest.permission.READ_CONTACTS)
+                "notify" -> if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+                else -> emptyList()
+            }
+            if (l.isNotEmpty()) requestPermissions(l.toTypedArray(), 1)
+        }
+
+        @JavascriptInterface
+        fun settings(which: String) = runOnUiThread {
+            if (which == "battery") go(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            else go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            Unit
+        }
+
+        @JavascriptInterface
+        fun copy(text: String) = runOnUiThread {
+            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("BRG Calls", text))
+        }
+
+        /** Opens another app. The person presses Send there. */
+        @JavascriptInterface
+        fun open(kind: String, value: String, text: String): Boolean {
+            val n = value.filter { it.isDigit() || it == '+' }
+            return when (kind) {
+                "wa" -> go(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${n.filter { it.isDigit() }}?text=${Uri.encode(text)}")))
+                "sms" -> go(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", n, null)).putExtra("sms_body", text))
+                "contact" -> go(Intent(Intent.ACTION_INSERT_OR_EDIT).setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                    .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, n).putExtra(android.provider.ContactsContract.Intents.Insert.NAME, text))
+                "web" -> (value.startsWith("${CallSync.HOST}/") || value.startsWith("https://github.com/markpintojones-cpu/")) && go(Intent(Intent.ACTION_VIEW, Uri.parse(value)))
+                else -> false
             }
         }
     }
-
-    private fun draw() {
-        box.removeAllViews()
-        text("BRG Calls", 26f, ink, true)
-        if (!CallSync.connected(this)) {
-            text("Connect this phone to your CRM. In the CRM open Follow-up calls, then Phone, then Get a code.", 16f, muted)
-            val code = EditText(this).apply {
-                hint = "8-digit code"
-                inputType = InputType.TYPE_CLASS_NUMBER
-                textSize = 22f
-                setTextColor(ink)
-                setHintTextColor(muted)
-                gravity = Gravity.CENTER
-                background = round(0xFFFFFFFF.toInt(), 0xFFE6E3F5.toInt())
-                minHeight = dp(56)
-            }
-            add(code, 20)
-            button("Connect", true) { b ->
-                val digits = code.text.filter { it.isDigit() }.toString()
-                if (digits.length != 8) { say("Type the 8 digits from the CRM."); return@button }
-                b.isEnabled = false
-                b.text = "Connecting…"
-                thread {
-                    val err = CallSync.pair(applicationContext, digits)
-                    runOnUiThread {
-                        if (isDestroyed) return@runOnUiThread
-                        if (err != null) { say(err); b.isEnabled = true; b.text = "Connect" } else draw()
-                    }
-                }
-            }
-            text("This app sends missed calls to the CRM: the number and the time. It also tells the CRM when you have spoken to one of those same numbers. Your other calls, names and recordings are never sent.", 14f, muted)
-            return
-        }
-        if (!CallSync.allowed(this)) {
-            text("One more step: allow the app to see missed calls.", 16f, ink)
-            button("Allow", true) {
-                val blocked = asked && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CALL_LOG)
-                asked = true
-                if (blocked) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                else requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE), 1)
-            }
-            text("If Android does not ask, tap Allow again. On the page that opens choose Permissions and allow Phone and Call logs. If they are greyed out, open the menu at the top right and choose Allow restricted settings first.", 14f, muted)
-        } else {
-            val p = CallSync.prefs(this)
-            val at = p.getLong("sent_at", 0)
-            text("Connected and watching for missed calls", 18f, 0xFF0F6B42.toInt(), true)
-            text(
-                if (at == 0L) "No missed calls sent yet. To test, ring this phone from another number and don't answer."
-                else "Missed calls sent: ${p.getInt("sent", 0)}. Last one ${DateUtils.getRelativeTimeSpanString(at)}.", 16f, muted
-            )
-            button("Open the call list", true) { open("${CallSync.HOST}/crm/#followcalls") }
-            button("Check now", false) { check(true) }
-            val pm = getSystemService(POWER_SERVICE) as PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                button("Keep it running (battery setting)", false) {
-                    try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { say("Open Settings, Battery, and set BRG Calls to Unrestricted.") }
-                }
-                text("Some phones close apps to save battery. Find BRG Calls in that list and set it to not optimised.", 14f, muted)
-            }
-        }
-        button("Disconnect this phone", false) {
-            AlertDialog.Builder(this).setMessage("Stop sending missed calls from this phone?")
-                .setPositiveButton("Disconnect") { _, _ -> CallSync.disconnect(this); draw() }
-                .setNegativeButton("Cancel", null).show()
-        }
-        text("Version ${BuildConfig.VERSION_NAME}", 13f, muted)
-    }
-
-    private fun open(url: String) = try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { say("No browser found on this phone.") }
-
-    private fun say(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
-
-    private fun round(fill: Int, line: Int) = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(fill); setStroke(dp(1), line) }
-
-    private fun add(v: View, top: Int) = box.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) })
-
-    private fun text(s: String, size: Float, color: Int, bold: Boolean = false) = add(TextView(this).apply {
-        text = s
-        textSize = size
-        setTextColor(color)
-        setLineSpacing(0f, 1.2f)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-    }, 14)
-
-    private fun button(s: String, main: Boolean, tap: (Button) -> Unit) = add(Button(this).apply {
-        text = s
-        isAllCaps = false
-        textSize = 16f
-        typeface = Typeface.DEFAULT_BOLD
-        minHeight = dp(52)
-        stateListAnimator = null
-        setTextColor(if (main) 0xFFFFFFFF.toInt() else ink)
-        background = if (main) round(purple, purple) else round(0xFFFFFFFF.toInt(), 0xFFE6E3F5.toInt())
-        setOnClickListener { tap(this) }
-    }, 14)
 }

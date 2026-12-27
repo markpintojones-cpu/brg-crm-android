@@ -1,0 +1,27 @@
+set -e
+P=ae.bathtubrepair.calls.test
+adb install -r BRG-Calls-test.apk
+for x in READ_CALL_LOG READ_PHONE_STATE CALL_PHONE READ_CONTACTS POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x; done
+adb logcat -c
+adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
+sleep 8
+adb exec-out screencap -p > one.png
+adb emu gsm call 0500000017; sleep 5; adb emu gsm cancel 0500000017; sleep 9
+# Pretend the phone is connected, with a made-up customer, to see the real screens (the CRM answers 401 to this key).
+adb shell "run-as $P sh -c 'mkdir -p shared_prefs files'"
+adb shell am force-stop $P
+echo '<?xml version="1.0" encoding="utf-8"?><map><string name="key">smoke</string><long name="from" value="99999999999999"/></map>' | adb shell "run-as $P sh -c 'cat > shared_prefs/calls.xml'"
+echo '{"today":"2030-01-01","customers":[["500000017","Sample Customer",1,"SR-0001",1,"Crack repair","Scheduled"]],"staff":[],"ignored":[],"missed":[{"id":1,"phone":"+971500000017","hits":1,"at":"2030-01-01 10:00:00"}],"invoices":[],"leads":[],"reminders":[],"last":{},"templates":[],"services":[],"people":[]}' | adb shell "run-as $P sh -c 'cat > files/crm.json'"
+adb shell svc wifi disable; adb shell svc data disable; sleep 2
+adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
+sleep 6
+adb emu gsm call 0500000017; sleep 4
+adb shell dumpsys notification --noredact | grep -E "android.title=.*Calling" && echo "CALLER NAME OK" || echo "CALLER NAME MISSING"
+adb emu gsm cancel 0500000017; sleep 6
+adb exec-out screencap -p > two.png
+adb shell input tap 320 2250 || true; sleep 2
+adb exec-out screencap -p > three.png
+adb logcat -d > log.txt
+if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
+grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
+for f in one two three; do convert $f.png -resize 300x -quality 60 $f.jpg; echo "IMG $f $(base64 -w0 $f.jpg)"; done
