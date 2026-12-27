@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#5B3CC4</color>
+    <style name="Theme.Calls" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/brand</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">#F5F4FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

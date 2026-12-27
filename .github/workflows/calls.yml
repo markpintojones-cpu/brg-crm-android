@@ -1,0 +1,39 @@
+name: Build BRG Calls app
+
+# Separate from the CRM app: its own build and its own "calls-test" release, so staff phones never get offered this app.
+on:
+  push:
+    branches: [calls-app]
+    paths: ['calls-app/**', '.github/workflows/calls.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build test APK
+        working-directory: calls-app
+        env:
+          BRG_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle --no-daemon lintDebug assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../BRG-Calls-test.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: calls-test
+          target_commitish: ${{ github.sha }}
+          name: BRG Calls test app
+          prerelease: true
+          files: BRG-Calls-test.apk
+          body: Test app for the business phone. Sends missed calls to the CRM. Tap BRG-Calls-test.apk on the phone to install.
