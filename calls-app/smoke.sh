@@ -20,9 +20,15 @@ adb shell iptables -I OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
 sleep 6
 adb exec-out screencap -p > two.png; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'
-adb emu gsm call 0500000017; sleep 6
-adb shell dumpsys notification --noredact | grep -E "android.title=.*Calling" && echo "CALLER NAME OK" || echo "CALLER NAME MISSING"
-adb emu gsm cancel 0500000017; sleep 6
+# Up to three rings: on this small virtual phone Google services sometimes restart mid-call.
+SEEN=0
+for n in 1 2 3; do
+  adb emu gsm call 0500000017
+  for w in 1 2 3 4 5 6; do sleep 2; if adb shell dumpsys notification --noredact | grep -qE "android.title=.*Calling: Sample Customer"; then SEEN=1; echo "CALLER NAME OK on ring $n after $((w*2))s"; break; fi; done
+  adb emu gsm cancel 0500000017; sleep 6
+  [ $SEEN = 1 ] && break; echo "ring $n: no caller name"
+done
+[ $SEEN = 1 ] || { echo "CALLER NAME MISSING"; adb logcat -d | grep -iE 'bathtub|PHONE_STATE|BroadcastQueue' | tail -40; exit 1; }
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity; sleep 4
 adb shell input tap 320 2250 || true; sleep 2
 adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
