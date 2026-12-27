@@ -38,6 +38,9 @@ adb shell am force-stop $P; adb shell am start -W -n $P/ae.bathtubrepair.calls.M
 W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); X=${W%x*}; Y=${W#*x}
 adb shell input tap $((X/2)) $((Y*935/1000)); sleep 2
 adb exec-out screencap -p > three.png
+adb shell content query --uri content://com.android.contacts/data/phones --projection display_name:data1 | head -3
+adb shell input tap $((X*75/100)) $((Y*92/1000)); sleep 3
+adb exec-out screencap -p > four.png
 # Ring five more times: the app must stay alive.
 A=$(adb shell pidof $P); for n in 1 2 3 4 5; do adb emu gsm call 05000000$((n+20)); sleep 5; adb emu gsm cancel 05000000$((n+20)); sleep 5; echo "RING $n pid $A now $(adb shell pidof $P)"; done
 echo "KEY KEPT: $(adb shell run-as $P cat shared_prefs/calls.xml | grep -c smoke || true)"
@@ -48,4 +51,4 @@ grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.tx
 if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
 grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
 sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-for f in one two three; do convert $f.png -resize 300x -quality 60 $f.jpg; echo "IMG $f $(base64 -w0 $f.jpg)"; done
+for f in one two three four; do convert $f.png -resize 300x -quality 60 $f.jpg; echo "IMG $f $(base64 -w0 $f.jpg)"; done
