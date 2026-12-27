@@ -26,10 +26,12 @@ adb emu gsm cancel 0500000017; sleep 6
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity; sleep 4
 adb shell input tap 320 2250 || true; sleep 2
 adb exec-out screencap -p > three.png
+# Ring five more times: the app must stay alive.
+A=$(adb shell pidof $P); for n in 1 2 3 4 5; do adb emu gsm call 05000000$((n+20)); sleep 5; adb emu gsm cancel 05000000$((n+20)); sleep 5; echo "RING $n pid $A now $(adb shell pidof $P)"; done
 echo "KEY KEPT: $(adb shell run-as $P cat shared_prefs/calls.xml | grep -c smoke || true)"
 adb shell dumpsys package $P | grep -E "READ_CALL_LOG|READ_PHONE_STATE" | head -4
 adb logcat -d > log.txt
-grep -E 'has died|Killing |dying proc|depends on provider|Fatal signal|FATAL EXCEPTION|beginning of crash|OutOfMemory|lowmemorykiller|libc    : |Watchdog|ANR in|AndroidRuntime' log.txt | tail -60; adb shell cat /proc/meminfo | head -3
+grep -E 'has died|Killing |dying proc|depends on provider|Fatal signal|FATAL EXCEPTION|beginning of crash|OutOfMemory|lowmemorykiller|libc    : |Watchdog|ANR in|AndroidRuntime' log.txt | grep -v 'Watchdog' | tail -30; adb logcat -b events -d | grep -E 'am_kill|am_proc_died|am_crash|am_low_memory' | grep -iE 'bathtub|crash|low_mem|provider|acore|phone' | tail -20; adb shell cat /proc/meminfo | head -3
 grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.txt | head -5 || true
 if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
 grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
