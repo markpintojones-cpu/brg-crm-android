@@ -118,7 +118,7 @@ class MainActivity : Screen() {
             text("Call from", 14f, ink, true)
             pair(*acc.take(2).mapIndexed { i, _ -> make("SIM ${i + 1}", if (sim == i) purple else 0xFFFFFFFF.toInt(), if (sim == i) 0xFFFFFFFF.toInt() else ink) { sim = i; draw() } }.toTypedArray())
         }
-        val busy = CallService.calls.isNotEmpty()
+        val busy = CallService.lines.isNotEmpty()
         if (busy) main("Open the call") { startActivity(Intent(this, CallActivity::class.java)) }
         else {
             main("Call both and merge") {
@@ -161,7 +161,7 @@ class CallActivity : Screen() {
     @Suppress("DEPRECATION")
     private fun draw() {
         val s = CallService.live
-        val l = CallService.calls.toList()
+        val l = CallService.lines.toList()
         if (s == null || l.isEmpty()) { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
         box.removeAllViews()
         if (Bridge.step != Bridge.Step.IDLE && Bridge.message.isNotEmpty() && (Bridge.running || Bridge.step == Bridge.Step.FAILED))

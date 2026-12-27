@@ -59,7 +59,7 @@ object Bridge {
     }
 
     fun start(c: Context, first: String, second: String, h: PhoneAccountHandle?) {
-        if (running || CallService.calls.isNotEmpty()) return
+        if (running || CallService.lines.isNotEmpty()) return
         one = first; two = second; account = h
         c1 = null; c2 = null; conf = null; tries = 0
         log.clear(); started = SystemClock.elapsedRealtime()
@@ -138,7 +138,7 @@ object Bridge {
 
     private fun fail(s: CallService, m: String) {
         say(Step.FAILED, m)
-        c1?.let { if (it in CallService.calls) it.unhold() }
+        c1?.let { if (it in CallService.lines) it.unhold() }
     }
 
     fun removed(s: CallService, c: Call) {
@@ -151,7 +151,7 @@ object Bridge {
         }
     }
 
-    fun hangUpOurs() = listOfNotNull(conf, c1, c2).forEach { if (it in CallService.calls) it.disconnect() }
+    fun hangUpOurs() = listOfNotNull(conf, c1, c2).forEach { if (it in CallService.lines) it.disconnect() }
 
     fun stop() {
         if (running) say(Step.DONE, "Stopped")
@@ -168,10 +168,10 @@ class CallService : InCallService() {
     }
 
     override fun onCreate() { super.onCreate(); live = this }
-    override fun onDestroy() { live = null; calls.clear(); notes().cancel(1); super.onDestroy() }
+    override fun onDestroy() { live = null; lines.clear(); notes().cancel(1); super.onDestroy() }
 
     override fun onCallAdded(call: Call) {
-        calls.add(call)
+        lines.add(call)
         call.registerCallback(cb)
         Bridge.added(this, call)
         update()
@@ -179,7 +179,7 @@ class CallService : InCallService() {
     }
 
     override fun onCallRemoved(call: Call) {
-        calls.remove(call)
+        lines.remove(call)
         call.unregisterCallback(cb)
         Bridge.removed(this, call)
         update()
@@ -202,8 +202,8 @@ class CallService : InCallService() {
     @Suppress("DEPRECATION")
     private fun note() {
         val nm = notes()
-        if (calls.isEmpty()) { nm.cancel(1); return }
-        val ring = calls.firstOrNull { it.state == Call.STATE_RINGING }
+        if (lines.isEmpty()) { nm.cancel(1); return }
+        val ring = lines.firstOrNull { it.state == Call.STATE_RINGING }
         val open = PendingIntent.getActivity(this, 1, Intent(this, CallActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         fun act(a: String, t: String) = Notification.Action.Builder(null, t, PendingIntent.getBroadcast(this, a.hashCode(), Intent(this, ActionReceiver::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)).build()
         val b = Notification.Builder(this, if (ring != null) "in" else "on").setSmallIcon(R.drawable.ic_note).setOngoing(true).setContentIntent(open).setCategory(Notification.CATEGORY_CALL)
@@ -213,17 +213,17 @@ class CallService : InCallService() {
     }
 
     companion object {
-        val calls = ArrayList<Call>()
+        val lines = ArrayList<Call>()
         var live: CallService? = null
         var screen: (() -> Unit)? = null
         fun who(c: Call): String = c.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: Bridge.numberOf(c).ifEmpty { if (c.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) "Merged call" else "Hidden number" }
 
         @Suppress("DEPRECATION")
-        fun answer() = calls.firstOrNull { it.state == Call.STATE_RINGING }?.answer(VideoProfile.STATE_AUDIO_ONLY)
+        fun answer() = lines.firstOrNull { it.state == Call.STATE_RINGING }?.answer(VideoProfile.STATE_AUDIO_ONLY)
 
         @Suppress("DEPRECATION")
-        fun decline() = calls.firstOrNull { it.state == Call.STATE_RINGING }?.reject(false, null)
-        fun endAll() { Bridge.stop(); calls.filter { it.parent == null }.forEach { it.disconnect() } }
+        fun decline() = lines.firstOrNull { it.state == Call.STATE_RINGING }?.reject(false, null)
+        fun endAll() { Bridge.stop(); lines.filter { it.parent == null }.forEach { it.disconnect() } }
     }
 }
 
