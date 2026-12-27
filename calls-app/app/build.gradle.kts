@@ -16,7 +16,7 @@ android {
     signingConfigs {
         // The same fixed test key as the CRM test app, so a new test build installs over the last one.
         getByName("debug") {
-            storeFile = file("test-signing.keystore")
+            storeFile = file("../../app/test-signing.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
