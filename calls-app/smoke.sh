@@ -29,7 +29,7 @@ adb exec-out screencap -p > three.png
 echo "KEY KEPT: $(adb shell run-as $P cat shared_prefs/calls.xml | grep -c smoke || true)"
 adb shell dumpsys package $P | grep -E "READ_CALL_LOG|READ_PHONE_STATE" | head -4
 adb logcat -d > log.txt
-grep -E 'ActivityTaskManager|ActivityManager|libc  |DEBUG  |chromium|Zygote' log.txt | grep -iE 'bathtub|render|crash|died|signal|gone|console' | tail -40
+grep -E 'has died|Killing |dying proc|depends on provider|Fatal signal|FATAL EXCEPTION|beginning of crash|OutOfMemory|lowmemorykiller|libc    : |Watchdog|ANR in|AndroidRuntime' log.txt | tail -60; adb shell cat /proc/meminfo | head -3
 grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.txt | head -5 || true
 if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
 grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
