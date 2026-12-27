@@ -19,15 +19,17 @@ adb root; sleep 3; adb wait-for-device
 adb shell iptables -I OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -I OUTPUT -p tcp --dport 443 -j REJECT || true # no internet for the app, so the made-up key is not refused
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
 sleep 6
+adb exec-out screencap -p > two.png; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'
 adb emu gsm call 0500000017; sleep 6
 adb shell dumpsys notification --noredact | grep -E "android.title=.*Calling" && echo "CALLER NAME OK" || echo "CALLER NAME MISSING"
 adb emu gsm cancel 0500000017; sleep 6
-adb exec-out screencap -p > two.png
+adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity; sleep 4
 adb shell input tap 320 2250 || true; sleep 2
 adb exec-out screencap -p > three.png
 echo "KEY KEPT: $(adb shell run-as $P cat shared_prefs/calls.xml | grep -c smoke || true)"
 adb shell dumpsys package $P | grep -E "READ_CALL_LOG|READ_PHONE_STATE" | head -4
 adb logcat -d > log.txt
+grep -E 'ActivityTaskManager|ActivityManager|libc  |DEBUG  |chromium|Zygote' log.txt | grep -iE 'bathtub|render|crash|died|signal|gone|console' | tail -40
 grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.txt | head -5 || true
 if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
 grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
