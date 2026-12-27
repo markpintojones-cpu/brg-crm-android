@@ -12,16 +12,20 @@ adb shell "run-as $P sh -c 'mkdir -p shared_prefs files'"
 adb shell am force-stop $P
 echo '<?xml version="1.0" encoding="utf-8"?><map><string name="key">smoke</string><long name="from" value="99999999999999"/></map>' | adb shell "run-as $P sh -c 'cat > shared_prefs/calls.xml'"
 echo '{"today":"2030-01-01","customers":[["500000017","Sample Customer",1,"SR-0001",1,"Crack repair","Scheduled"]],"staff":[],"ignored":[],"missed":[{"id":1,"phone":"+971500000017","hits":1,"at":"2030-01-01 10:00:00"}],"invoices":[],"leads":[],"reminders":[],"last":{},"templates":[],"services":[],"people":[]}' | adb shell "run-as $P sh -c 'cat > files/crm.json'"
-adb shell svc wifi disable; adb shell svc data disable; sleep 2
+adb shell settings put global http_proxy 127.0.0.1:9; sleep 2 # no internet for the app, so the made-up key is not refused
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
 sleep 6
-adb emu gsm call 0500000017; sleep 4
+adb emu gsm call 0500000017; sleep 6
 adb shell dumpsys notification --noredact | grep -E "android.title=.*Calling" && echo "CALLER NAME OK" || echo "CALLER NAME MISSING"
 adb emu gsm cancel 0500000017; sleep 6
 adb exec-out screencap -p > two.png
 adb shell input tap 320 2250 || true; sleep 2
 adb exec-out screencap -p > three.png
+echo "KEY KEPT: $(adb shell "run-as $P cat shared_prefs/calls.xml" | grep -c smoke)"
+adb shell dumpsys package $P | grep -E "READ_CALL_LOG|READ_PHONE_STATE" | head -4
 adb logcat -d > log.txt
+grep -iE "PHONE_STATE.*(denied|skipp|bathtub)|Permission Denial.*bathtub" log.txt | head -5 || true
 if grep -A25 "FATAL EXCEPTION" log.txt | grep -q bathtubrepair; then grep -A30 "FATAL EXCEPTION" log.txt; exit 1; fi
 grep -E "chromium.*(Uncaught|Refused)" log.txt || echo "NO SCREEN ERRORS"
+sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
 for f in one two three; do convert $f.png -resize 300x -quality 60 $f.jpg; echo "IMG $f $(base64 -w0 $f.jpg)"; done
