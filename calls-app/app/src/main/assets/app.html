@@ -63,14 +63,14 @@ let S={},D=null,L=[],CT=null,tab='today',page=null,f={k:'all',sim:0,q:'',st:'All
 const wait={};let rid=0;
 const api=(p,b)=>new Promise((ok,no)=>{const i=++rid;wait[i]=(c,x)=>{if(c===200)ok(x);else{if(c===401)load();no(Error(x.message||'The CRM did not answer. Try again.'))}};Native.api(i,p,JSON.stringify(b||{}))});
 window.onReply=(i,c,x)=>{const w=wait[i];delete wait[i];let o={};try{o=JSON.parse(x)}catch(e){}if(w)w(c,o)};
-const tail=n=>String(n||'').replace(/\D/g,'').slice(-9);
+const tail=n=>String(n||'').replace(/\D/g,'').replace(/^00/,'').replace(/^971/,'').replace(/^0+/,'').slice(-9);
 const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(T);T=setTimeout(()=>t.hidden=true,3800)};
 const aed=n=>'AED '+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const two=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`,hm=d=>two(d.getHours())+':'+two(d.getMinutes());
 const dur=s=>s>=3600?`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`:s>=60?`${Math.floor(s/60)}m ${s%60}s`:s+'s';
 const dt=s=>new Date(String(s).replace(' ','T'));
 const when=d=>{d=new Date(d);if(isNaN(d))return'';return(ymd(d)===ymd(new Date())?'Today ':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ')+hm(d)};
-const nice=n=>{const d=String(n).replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^971/,'+971').replace(/^0(?=\d{8,9}$)/,'+971');return d.replace(/^\+971(\d{1,2})(\d{3})(\d{4})$/,'+971 $1 $2 $3')};
+const nice=n=>{const d=String(n).replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^971/,'+971').replace(/^0(?=\d{8,9}$)/,'+971').replace(/^\+9710/,'+971');return d.replace(/^\+971(\d{1,2})(\d{3})(\d{4})$/,'+971 $1 $2 $3')};
 /* ---- data ---- */
 let CM={},SM={},IG=new Set();
 function index(){CM={};SM={};IG=new Set();if(!D)return;D.customers.forEach(c=>CM[c[0]]=c);D.staff.forEach(s=>SM[s[0]]=s[1]);D.ignored.forEach(t=>IG.add(t))}

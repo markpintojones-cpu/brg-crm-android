@@ -28,6 +28,7 @@ object Phone {
 
     class Sim(val slot: Int, val sub: Int, val label: String, val handle: PhoneAccountHandle?)
 
+    @android.annotation.SuppressLint("MissingPermission") // checked on the first line
     /** The active SIM cards, slot 1 and 2. */
     fun sims(c: Context): List<Sim> {
         if (!has(c, Manifest.permission.READ_PHONE_STATE)) return emptyList()
@@ -87,6 +88,7 @@ object Phone {
         return out
     }
 
+    @android.annotation.SuppressLint("MissingPermission") // checked before placeCall
     /** Rings the number from the chosen SIM (0 = let Android decide). Without permission it opens the keypad instead. */
     fun dial(c: Context, number: String, slot: Int): Boolean {
         val n = number.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
@@ -116,7 +118,8 @@ object Cache {
     fun age(c: Context) = System.currentTimeMillis() - file(c).lastModified()
     fun clear(c: Context) { file(c).delete() }
 
-    fun tail(n: String) = n.filter { it.isDigit() }.takeLast(9)
+    /** The part that is the same for 050…, 00971 50…, +971 50… and landlines. The CRM and the screens do the same. */
+    fun tail(n: String) = n.filter { it.isDigit() }.removePrefix("00").removePrefix("971").trimStart('0').takeLast(9)
     private fun find(a: JSONArray?, t: String): JSONArray? {
         if (a == null || t.length < 8) return null
         for (i in 0 until a.length()) { val r = a.optJSONArray(i) ?: continue; if (r.optString(0) == t) return r }

@@ -113,7 +113,7 @@ object CallSync {
                 val type = q.getInt(2)
                 val at = q.getLong(3)
                 newest = maxOf(newest, at)
-                val tail = number.filter { it.isDigit() }.takeLast(9)
+                val tail = Cache.tail(number)
                 if (tail.length < 7) continue // hidden numbers and short codes
                 val kind = when {
                     type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE ->
