@@ -15,7 +15,8 @@ adb push calls.xml crm.json /data/local/tmp/ && adb shell chmod 644 /data/local/
 adb shell run-as $P mkdir -p shared_prefs files
 adb shell run-as $P cp /data/local/tmp/calls.xml shared_prefs/calls.xml
 adb shell run-as $P cp /data/local/tmp/crm.json files/crm.json
-adb shell settings put global http_proxy 127.0.0.1:9; sleep 2 # no internet for the app, so the made-up key is not refused
+adb root; sleep 3; adb wait-for-device
+adb shell iptables -I OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -I OUTPUT -p tcp --dport 443 -j REJECT || true # no internet for the app, so the made-up key is not refused
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity
 sleep 6
 adb emu gsm call 0500000017; sleep 6
