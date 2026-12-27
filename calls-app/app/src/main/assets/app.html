@@ -46,7 +46,9 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .sheet>div{background:var(--page);width:100%;max-height:92%;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 16px 18px}
 .sheet h1{font-size:20px;margin:0 0 4px}
 #toast{position:fixed;left:16px;right:16px;bottom:84px;background:#17142B;color:#fff;border:1px solid #4b4661;border-radius:14px;padding:13px 16px;z-index:9}#toast[hidden]{display:none}
-.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}.keys button{height:58px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:24px;font-weight:600;text-align:center}
+.pad{height:100%;display:flex;flex-direction:column}.pad #ph{flex:1;min-height:90px;overflow-y:auto}.ph0{display:flex;justify-content:space-between;align-items:flex-start}.num{min-height:44px;padding-top:4px}.keys small{display:block;font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.08em;line-height:1}
+main.fix{overflow:hidden;padding-bottom:12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 0}.keys button{height:54px;line-height:1.15;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:24px;font-weight:600;text-align:center}
 .num{font-size:28px;font-weight:700;text-align:center;letter-spacing:.02em}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kp div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px}.kp b{display:block;font-size:20px;font-weight:800}.kp span{font-size:12.5px;color:var(--mut)}
 .sw{width:50px;height:30px;border-radius:99px;background:var(--mut);position:relative;flex:none}.sw:after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;left:3px}.sw.on{background:var(--p)}.sw.on:after{left:23px}
@@ -72,11 +74,15 @@ const dt=s=>new Date(String(s).replace(' ','T'));
 const when=d=>{d=new Date(d);if(isNaN(d))return'';return(ymd(d)===ymd(new Date())?'Today ':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ')+hm(d)};
 const nice=n=>{const d=String(n).replace(/[^\d+]/g,'').replace(/^00/,'+').replace(/^971/,'+971').replace(/^0(?=\d{8,9}$)/,'+971').replace(/^\+9710/,'+971');return d.replace(/^\+971(\d{1,2})(\d{3})(\d{4})$/,'+971 $1 $2 $3')};
 /* ---- data ---- */
-let CM={},SM={},IG=new Set();
+let CM={},SM={},CN={},IG=new Set(),asked='';
 function index(){CM={};SM={};IG=new Set();if(!D)return;D.customers.forEach(c=>CM[c[0]]=c);D.staff.forEach(s=>SM[s[0]]=s[1]);D.ignored.forEach(t=>IG.add(t))}
-const nameOf=(n,cached)=>{const t=tail(n);return(CM[t]&&CM[t][1])||(SM[t]&&SM[t]+' (staff)')||cached||''};
+const nameOf=(n,cached)=>{const t=tail(n);return(CM[t]&&CM[t][1])||(SM[t]&&SM[t]+' (staff)')||cached||CN[t]||''};
+/* This phone's contacts, with each name also written as keypad digits (Ali = 254). They never leave the phone. */
+const T9={};['abc','def','ghi','jkl','mno','pqrs','tuv','wxyz'].forEach((g,i)=>[...g].forEach(c=>T9[c]=String(i+2)));
+const t9=n=>n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean).map(w=>[...w].map(c=>T9[c]||c).join(''));
+let CA=0;function readContacts(){CA=Date.now();CN={};CT=null;if(!S.contacts)return;try{CT=JSON.parse(Native.contacts())}catch(e){CT=[]}const seen=new Set();CT=CT.filter(c=>{const k=c[0]+tail(c[1]);if(seen.has(k))return false;seen.add(k);return true});CT.forEach(c=>{c[2]=t9(c[0]);const t=tail(c[1]);if(t.length>=7&&!CN[t])CN[t]=c[0]})}
 function readLog(){try{L=JSON.parse(Native.calls(60)).map(r=>({id:r[0],n:r[1],name:r[2],k:r[3],at:r[4],s:r[5],sim:r[6],t:tail(r[1])}))}catch(e){L=[]}}
-function load(){S=JSON.parse(Native.state());const x=Native.saved();try{D=x?JSON.parse(x):null}catch(e){D=null}if(!S.connected)D=null;index();readLog();draw()}
+function load(){S=JSON.parse(Native.state());const x=Native.saved();try{D=x?JSON.parse(x):null}catch(e){D=null}if(!S.connected)D=null;index();readLog();readContacts();draw()}
 let fetching=false;async function refresh(loud){if(!S.connected||fetching)return;fetching=true;try{D=await api('data');index();if(loud)toast('Up to date')}catch(e){if(loud||!D)toast(e.message)}fetching=false;draw()}
 /* A list of people to call, most urgent first. One line per number. */
 function queue(){if(!D)return[];const seen=new Set(),q=[],now=Date.now(),t0=D.today;
@@ -119,8 +125,15 @@ const chip=(on,a,v,l)=>`<button class="c" data-a="${a}" data-v="${esc(v)}" aria-
 function vLog(){if(!S.calls)return'<h1>Calls</h1>'+permNote();const two=S.sims.length>1;
  return`<h1>Calls</h1><input class="in" id="q" type="search" placeholder="Search name or number" value="${esc(f.q)}" style="margin-bottom:12px"><div class="chips">${FL.map(([k,l])=>chip(f.k===k,'fk',k,l)).join('')}</div>${two?`<div class="chips">${chip(!f.sim,'fsim',0,'Both SIMs')}${S.sims.map(s=>chip(f.sim===s.slot,'fsim',s.slot,`SIM ${s.slot} ${s.label}`)).join('')}</div>`:''}<div id="ll">${logList()}</div>`}
 const permNote=()=>`<div class="note">Allow the app to see your calls and to ring numbers.<button class="b" data-a="ask" data-v="calls">Allow</button></div><p class="m">If Android does not ask, open <button data-a="appset" style="text-decoration:underline;font-weight:700">app settings</button>, then Permissions, and allow Phone and Call logs.</p>`;
-function padHits(){const q=pad.replace(/\D/g,'').replace(/^0/,'');if(q.length<3)return'';const s=new Set(),o=[];const add=(n,nm)=>{const t=tail(n);if(o.length<4&&!s.has(t)&&n.replace(/\D/g,'').includes(q)){s.add(t);o.push([n,nm])}};L.forEach(c=>add(c.n,nameOf(c.n,c.name)));if(D)D.customers.forEach(c=>add('0'+c[0],c[1]));return o.length?`<div class="list">${o.map(([n,m])=>item(n,m,esc(nice(n)))).join('')}</div>`:''}
-const vPad=()=>`<h1>Keypad</h1><div id="ph">${padHits()}</div><p class="num" id="pn" style="margin-top:12px;min-height:42px">${esc(pad)}</p><div class="keys">${'123456789*0#'.split('').map(k=>`<button data-a="key" data-v="${k}">${k}</button>`).join('')}</div><div class="row2"><button class="b" data-a="key" data-v="+">+</button><button class="b p" data-a="padcall">${svg('call')}Call</button><button class="b" data-a="key" data-v="del" aria-label="Delete">${svg('del')}</button></div>`;
+const PL={2:'ABC',3:'DEF',4:'GHI',5:'JKL',6:'MNO',7:'PQRS',8:'TUV',9:'WXYZ'};
+function padHits(){const raw=pad.replace(/\D/g,''),q=raw.replace(/^0/,''),s=new Set(),o=[];const add=(n,nm,sub)=>{const t=tail(n);if(!t||s.has(t)||o.length>=30)return;s.add(t);o.push([n,nm,sub])};
+ if(!raw)L.forEach(c=>{if(o.length<15)add(c.n,nameOf(c.n,c.name),KI[c.k][2]+' '+when(c.at)+(c.sim?' · SIM '+c.sim:''))});
+ else{const hit=n=>q&&n.replace(/\D/g,'').includes(q),C=CT||[];
+  if(raw.length>1&&/^[2-9]+$/.test(raw))C.forEach(c=>{if(c[2].some(w=>w.startsWith(raw))||c[2].join('').startsWith(raw))add(c[1],c[0])});
+  C.forEach(c=>{if(hit(c[1]))add(c[1],c[0])});L.forEach(c=>{if(hit(c.n))add(c.n,nameOf(c.n,c.name))});if(D&&q.length>2)D.customers.forEach(c=>{if(c[0].includes(q))add('0'+c[0],c[1])})}
+ const h=o.length?`<div class="list">${o.map(([n,m,x])=>item(n,m,esc(x||nice(n)))).join('')}</div>`:raw?'<p class="m" style="text-align:center;padding:14px">No contact or call matches.</p>':'';
+ return(S.contacts?'':'<div class="note">Allow contacts to find people here by name or number. They stay on this phone.<button class="b" data-a="ask" data-v="contacts">Allow contacts</button></div>')+h}
+const vPad=()=>`<div class="pad"><div class="ph0"><h1>Keypad</h1><button class="c" data-a="page" data-v="contacts">Search contacts</button></div><div id="ph">${padHits()}</div><p class="num" id="pn">${esc(pad)}</p><div class="keys">${'123456789*0#'.split('').map(k=>`<button data-a="key" data-v="${k}">${k}${PL[k]?`<small>${PL[k]}</small>`:''}</button>`).join('')}</div><div class="row2"><button class="b" data-a="key" data-v="+">+</button><button class="b p" data-a="padcall">${svg('call')}Call</button><button class="b" data-a="key" data-v="del" aria-label="Delete">${svg('del')}</button></div></div>`;
 function vLeads(){if(!D)return'<h1>Leads</h1><div class="list"><div class="empty">Loading your CRM…</div></div>';const st=['All',...new Set(D.leads.map(l=>l.stage))];if(!st.includes(f.st))f.st='All';const r=D.leads.filter(l=>f.st==='All'||l.stage===f.st);
  return`<h1>Leads</h1><button class="b p" data-a="lead" data-p="" data-n="">Add enquiry</button><div class="chips" style="margin-top:12px">${st.map(s=>chip(f.st===s,'fst',s,s)).join('')}</div><div class="list">${r.length?r.map(l=>{const x=D.last[tail(l.phone)];return item(l.phone,l.name,esc([l.ref,f.st==='All'?l.stage:'',l.service].filter(Boolean).join(' · ')+(x?` · ${x[0]}`:'')))}).join(''):'<div class="empty">No open enquiries.</div>'}</div>`}
 const line=(a,t,s,x='')=>`<button class="it" data-a="${a}" ${x} style="padding-right:14px"><span class="t"><b>${t}</b><span style="white-space:normal">${s}</span></span><span class="m">${svg('go')}</span></button>`;
@@ -155,14 +168,14 @@ function vStats(){const from=new Date();from.setHours(0,0,0,0);const t0=+from-(f
  <h2>By day</h2><div class="list">${Object.keys(by).sort().reverse().map(d=>`<div class="it"><span class="t"><b>${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</b><span>${by[d].c} calls · ${by[d].m} missed</span></span><span class="m" style="padding-right:8px">${dur(by[d].s)}</span></div>`).join('')||'<div class="empty">No calls in this time.</div>'}</div>`}
 const vRem=()=>head('Menu')+`<h1>Reminders</h1><div class="list">${D&&D.reminders.length?D.reminders.map(remRow).join(''):'<div class="empty">No reminders. Set one after a call, or from any number.</div>'}</div>`;
 const vTpl=()=>head('Menu')+`<h1>Message templates</h1><p class="m" style="margin-bottom:12px">{name} becomes the customer's name. You press Send in WhatsApp yourself.</p><div class="list">${D?D.templates.map((t,i)=>line('tpled',esc(t.t),esc(t.b),`data-v="${i}"`)).join(''):''}</div><div class="row2"><button class="b" data-a="tpled" data-v="-1">Add template</button></div>`;
-function ctList(){const q=(f.cq||'').toLowerCase();const r=(CT||[]).filter(c=>!q||c[0].toLowerCase().includes(q)||c[1].replace(/\D/g,'').includes(q.replace(/\D/g,'')||'~')).slice(0,150);return r.length?r.map(c=>item(c[1],c[0],esc(c[1]))).join(''):'<div class="empty">No contacts found.</div>'}
-function vContacts(){if(!S.contacts)return head('Menu')+'<h1>Contacts</h1><div class="note">Allow contacts to search and call them here. They stay on this phone.<button class="b" data-a="ask" data-v="contacts">Allow</button></div>';if(!CT)try{CT=JSON.parse(Native.contacts())}catch(e){CT=[]}return head('Menu')+`<h1>Contacts</h1><input class="in" id="cq" type="search" placeholder="Search name or number" value="${esc(f.cq||'')}" style="margin-bottom:12px"><div class="list" id="cl">${ctList()}</div>`}
+function ctList(){const q=(f.cq||'').toLowerCase();const r=(CT||[]).filter(c=>!q||c[0].toLowerCase().includes(q)||c[1].replace(/\D/g,'').includes(q.replace(/\D/g,'').replace(/^0/,'')||'~')).slice(0,150);return r.length?r.map(c=>item(c[1],c[0],esc(c[1]))).join(''):'<div class="empty">No contacts found.</div>'}
+function vContacts(){if(!S.contacts)return head('Back')+'<h1>Contacts</h1><div class="note">Allow contacts to search and call them here. They stay on this phone.<button class="b" data-a="ask" data-v="contacts">Allow</button></div>';if(!CT)readContacts();return head('Back')+`<h1>Contacts</h1><input class="in" id="cq" type="search" placeholder="Search name or number" value="${esc(f.cq||'')}" style="margin-bottom:12px"><div class="list" id="cl">${ctList()}</div>`}
 const vIgn=()=>head('Menu')+`<h1>Not customers</h1><p class="m" style="margin-bottom:12px">Missed calls from these numbers are not listed. Staff numbers saved in the CRM are left out by themselves.</p><div class="list">${D&&D.ignored.length?D.ignored.map(t=>`<div class="it"><span class="t"><b>${esc(nice('0'+t))}</b></span><button class="c" data-a="unign" data-v="${esc(t)}">Put back</button></div>`).join(''):'<div class="empty">None yet. Open a number and tap Not a customer.</div>'}</div>`;
 const PG={person:()=>vPerson(page),stats:vStats,rem:vRem,tpl:vTpl,contacts:vContacts,ign:vIgn};
 let lastKey='';
 function draw(){const key=page?page.v+(page.phone||''):tab,m=$('#app'),y=m.scrollTop,fo=document.activeElement&&document.activeElement.id;
- if(!S.connected){$('#nav').hidden=true;$('#nav').innerHTML='';if(!$('#code'))m.innerHTML=vConnect();return}
- m.innerHTML=(page?PG[page.v]():((!S.calls||!S.dial)&&tab==='today'?permNote():'')+{today:vToday,log:vLog,pad:vPad,leads:vLeads,menu:vMenu}[tab]());m.scrollTop=key===lastKey?y:0;lastKey=key;
+ if(!S.connected){$('#nav').hidden=true;$('#nav').innerHTML='';m.className='';if(!$('#code'))m.innerHTML=vConnect();return}
+ m.className=!page&&tab==='pad'?'fix':'';m.innerHTML=(page?PG[page.v]():((!S.calls||!S.dial)&&tab==='today'?permNote():'')+{today:vToday,log:vLog,pad:vPad,leads:vLeads,menu:vMenu}[tab]());m.scrollTop=key===lastKey?y:0;lastKey=key;
  if(fo&&(fo==='q'||fo==='cq')&&$('#'+fo)){const i=$('#'+fo);i.focus();i.setSelectionRange(i.value.length,i.value.length)}
  const n=D?queue().length:0;$('#nav').hidden=false;$('#nav').innerHTML=[['today','Today'],['log','Calls'],['pad','Keypad'],['leads','Leads'],['menu','Menu']].map(([k,l])=>`<button data-a="tab" data-v="${k}" aria-current="${tab===k}">${svg(k)}${l}${k==='today'&&n?`<i>${n}</i>`:''}</button>`).join('')}
 const openPage=(v,o)=>{page={v,...o,from:page&&page.v!==v?page:null};draw()};
@@ -202,9 +215,9 @@ const A={
  simcall(b){const x=sel;ring(x.p,x.n,x.it,+b.dataset.v)},
  person(b){person(b.dataset.p,b.dataset.n)},page(b){openPage(b.dataset.v)},
  fk(b){f.k=b.dataset.v;draw()},fsim(b){f.sim=+b.dataset.v;draw()},fst(b){f.st=b.dataset.v;draw()},days(b){f.days=+b.dataset.v;draw()},
- key(b){const v=b.dataset.v;pad=v==='del'?pad.slice(0,-1):(pad+v).slice(0,18);$('#pn').textContent=pad;$('#ph').innerHTML=padHits()},
+ key(b){const v=b.dataset.v;pad=v==='del'?pad.slice(0,-1):(pad+v).slice(0,18);$('#pn').textContent=pad;$('#ph').innerHTML=padHits();$('#ph').scrollTop=0},
  padcall(){if(pad.length<3){toast('Type a number first.');return}call(pad,nameOf(pad))},
- ask(b){Native.ask(b.dataset.v)},appset(){Native.settings('app')},battery(){Native.settings('battery')},
+ ask(b){asked=b.dataset.v;Native.ask(asked)},appset(){Native.settings('app')},battery(){Native.settings('battery')},
  web(b){if(!Native.open('web',b.dataset.u,''))toast('Could not open it.')},
  sync(){toast('Refreshing…');refresh(true)},
  tog(b){const k=b.dataset.v;if(k==='pc')store.set('pc',!store.get('pc',false));else Native.set(k,!(k==='caller'?S.caller:S.sims.find(s=>'sim'+s.slot===k).on));S=JSON.parse(Native.state());draw()},
@@ -238,7 +251,7 @@ const tplPut=async l=>{try{const r=await api('templates',{list:l});D.templates=r
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b)});
 document.addEventListener('input',e=>{const i=e.target;if(i.id==='q'){f.q=i.value;$('#ll').innerHTML=logList()}if(i.id==='cq'){f.cq=i.value;$('#cl').innerHTML=ctList()}if(i.id==='rd'){sel.r='own';marks()}});
 window.onBack=()=>{if(isOpen()){if(sel.x&&!sel.manual)A.nores();else A.shut();return true}if(page){page=page.from||null;draw();return true}if(S.connected&&tab!=='today'){tab='today';draw();return true}return false};
-window.onNative=n=>{if(n==='open'){const p=Native.opened();if(p){shut();person(p,nameOf(p))}}if(n==='perms'){CT=null;load()}if(n==='resume'){S=JSON.parse(Native.state());readLog();if(!isOpen()&&!['code','rn'].includes(document.activeElement&&document.activeElement.id))draw();after()}if(n==='synced'){if(S.connected)refresh()}if(n==='pause')stopClock()};
+window.onNative=n=>{if(n==='open'){const p=Native.opened();if(p){shut();person(p,nameOf(p))}}if(n==='perms'){load();const no=asked==='contacts'&&!S.contacts;asked='';if(no)sheet('<h1>Contacts are still off</h1><p class="m">Android did not allow it. Open app settings, tap Permissions, then Contacts, and choose Allow.</p><div class="row2"><button class="b p" data-a="appset">Open app settings</button><button class="b" data-a="shut">Not now</button></div>')}if(n==='resume'){const had=S.contacts;S=JSON.parse(Native.state());if(S.contacts!==had||Date.now()-CA>6e5)readContacts();if(!had&&S.contacts&&!sel.x)shut();readLog();if(!isOpen()&&!['code','rn'].includes(document.activeElement&&document.activeElement.id))draw();after()}if(n==='synced'){if(S.connected)refresh()}if(n==='pause')stopClock()};
 /* a number pressed in the CRM on the computer */
 setInterval(async()=>{if(document.hidden||!S.connected||isOpen()||pend||!store.get('pc',false))return;try{const r=await api('dial');if(r.phone){sheet(`<h1>Call ${esc(r.name||nice(r.phone))}?</h1><p class="m">Sent from your computer</p><div class="row2"><button class="b p" data-a="call" data-p="${esc(r.phone)}" data-n="${esc(r.name)}">${svg('call')}Call</button><button class="b" data-a="shut">Cancel</button></div>`)}}catch(e){}},6000);
 load();if(S.connected)refresh();if(pend)after();

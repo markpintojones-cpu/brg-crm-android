@@ -25,6 +25,12 @@ adb shell dumpsys notification --noredact | grep -E "android.title=.*Calling" &&
 adb emu gsm cancel 0500000017; sleep 6
 adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity; sleep 4
 adb shell input tap 320 2250 || true; sleep 2
+adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Zara
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0550000031
+adb shell am force-stop $P; adb shell am start -W -n $P/ae.bathtubrepair.calls.MainActivity; sleep 5
+W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); X=${W%x*}; Y=${W#*x}
+adb shell input tap $((X/2)) $((Y*935/1000)); sleep 2
 adb exec-out screencap -p > three.png
 # Ring five more times: the app must stay alive.
 A=$(adb shell pidof $P); for n in 1 2 3 4 5; do adb emu gsm call 05000000$((n+20)); sleep 5; adb emu gsm cancel 05000000$((n+20)); sleep 5; echo "RING $n pid $A now $(adb shell pidof $P)"; done
