@@ -1,0 +1,50 @@
+name: Build BRG Merge test app
+
+# Separate from the CRM app: its own build and its own "merge-test" release, so staff phones never get offered this app.
+on:
+  push:
+    branches: [calls-app]
+    paths: ['bridge-app/**', '.github/workflows/merge.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build test APK
+        working-directory: bridge-app
+        env:
+          BRG_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle --no-daemon lintDebug assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../BRG-Merge-test.apk
+      # Opens the app on a virtual phone with one missed call, so a build that crashes is never released.
+      - name: Allow the virtual phone to run fast
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash bridge-app/smoke.sh
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: merge-test
+          target_commitish: ${{ github.sha }}
+          name: BRG Merge test app
+          prerelease: true
+          files: BRG-Merge-test.apk
+          body: Test app that joins two people in one conference call. It has to be the main phone app while testing.
