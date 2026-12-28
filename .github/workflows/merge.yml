@@ -27,8 +27,9 @@ jobs:
         env:
           BRG_VERSION_CODE: ${{ github.run_number }}
         run: |
-          gradle --no-daemon lintDebug assembleDebug
+          gradle --no-daemon lintDebug assembleDebug assembleSmoke
           cp app/build/outputs/apk/debug/app-debug.apk ../BRG-Merge-test.apk
+          cp app/build/outputs/apk/smoke/app-smoke.apk ../smoke.apk
       # Opens the app on a virtual phone with one missed call, so a build that crashes is never released.
       - name: Allow the virtual phone to run fast
         run: |

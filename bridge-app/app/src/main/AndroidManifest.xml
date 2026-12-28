@@ -5,9 +5,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
-    <!-- No internet permission: this test app can't send anything anywhere. -->
-    <application android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="BRG Merge test" android:theme="@style/Theme.Merge">
+    <application android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="BRG Merge" android:usesCleartextTraffic="${clear}" android:theme="@style/Theme.Merge">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -30,6 +33,7 @@
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
             <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
         </service>
+        <service android:name=".LineService" android:exported="false" android:foregroundServiceType="phoneCall" />
         <receiver android:name=".ActionReceiver" android:exported="false" />
     </application>
 </manifest>

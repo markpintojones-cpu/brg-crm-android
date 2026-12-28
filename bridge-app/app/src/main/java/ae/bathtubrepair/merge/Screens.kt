@@ -69,13 +69,14 @@ class MainActivity : Screen() {
     private var a = ""
     private var b = ""
     private var sim = 0
+    private var shown = false
 
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); take(intent) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
     private fun take(i: Intent) { if (i.action == Intent.ACTION_DIAL) i.data?.schemeSpecificPart?.let { a = it } }
-    override fun onResume() { super.onResume(); Bridge.changed = { draw() }; draw() }
-    override fun onPause() { super.onPause(); Bridge.changed = null }
-    override fun onActivityResult(q: Int, r: Int, d: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, d); draw() }
+    override fun onResume() { super.onResume(); Bridge.changed = { draw() }; Line.changed = { draw() }; Line.run(this); draw() }
+    override fun onPause() { super.onPause(); Bridge.changed = null; Line.changed = null }
+    override fun onActivityResult(q: Int, r: Int, d: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, d); Line.run(this); draw() }
 
     private fun role() = getSystemService(RoleManager::class.java)
     private fun ready() = role().isRoleHeld(RoleManager.ROLE_DIALER)
@@ -95,9 +96,44 @@ class MainActivity : Screen() {
         })
     }.also { add(it, 6) }
 
+    private var code = ""
+    private var typing = false
+    override fun onRequestPermissionsResult(q: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(q, p, r); draw() }
+
+    /** The office phone part: connect with a code, go on or off duty. */
+    private fun team() {
+        text("Calls for the team", 19f, ink, true, 6)
+        if (!Line.connected(this)) {
+            text("In the CRM open Team chat, then Phone system, then Office phone, and get a code.", 15f, muted, false, 4)
+            field("8-digit code", code) { code = it }
+            main(if (typing) "Connecting…" else "Connect this phone") {
+                val d = code.filter { it.isDigit() }
+                if (d.length != 8) say("Type the 8 digits from the CRM.")
+                else if (!typing) {
+                    typing = true
+                    kotlin.concurrent.thread {
+                        val e = Line.pair(applicationContext, d)
+                        runOnUiThread { typing = false; if (e == null) { code = ""; Line.run(this) } else say(e); if (!isDestroyed) draw() }
+                    }
+                }
+            }
+            return
+        }
+        val on = Line.on(this)
+        text(if (on) Line.state else "Off. The team can't call through this phone.", 16f, if (on && Line.state == "Online") green else if (on) purple else muted, true, 4)
+        val go = { v: Boolean -> Line.prefs(this).edit().putBoolean("on", v).apply(); Line.run(this); draw() }
+        if (on) button("Stop taking calls for the team") { go(false) } else main("Take calls for the team") { go(true) }
+        if (on) text("Keep this phone charging, on the internet, and with this app as the phone app. After a restart, open this app once.", 14f, muted)
+        if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName))
+            button("Battery setting: choose not optimised") { try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { say("Open Settings, Battery, and set BRG Merge to Unrestricted.") } }
+        button("Disconnect from the CRM") { Line.forget(this); Line.run(this); draw() }
+    }
+
     private fun draw() {
+        if (currentFocus is EditText && !typing && Line.connected(this) == shown) return // don't disturb someone who is typing
+        shown = Line.connected(this)
         box.removeAllViews()
-        text("Merge test", 26f, ink, true)
+        text("BRG Merge", 26f, ink, true)
         if (!ready()) {
             text("Android only lets the main phone app merge calls. Make this the phone app while you test. You can change it back at any time.", 16f, muted)
             main("Make it the phone app") {
@@ -108,16 +144,21 @@ class MainActivity : Screen() {
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             button("Allow call notifications") { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }
+        val acc = accounts()
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED)
+            main("Allow access to calls") { requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE), 3) }
+        sim = Line.prefs(this).getInt("sim", 0)
+        if (acc.size > 1) {
+            text("Call from", 14f, ink, true)
+            pair(*acc.take(2).mapIndexed { i, _ -> make("SIM ${i + 1}", if (sim == i) purple else 0xFFFFFFFF.toInt(), if (sim == i) 0xFFFFFFFF.toInt() else ink) { Line.prefs(this).edit().putInt("sim", i).apply(); draw() } }.toTypedArray())
+        }
+        team()
+        text("Try it by hand", 19f, ink, true, 26)
         text("Rings person 1, then person 2, and merges the calls by itself. Use two phones of your own for the first test.", 16f, muted)
         text("Person 1 (staff)", 14f, ink, true, 18)
         field("050 123 4567", a) { a = it }
         text("Person 2 (customer)", 14f, ink, true)
         field("050 123 4567", b) { b = it }
-        val acc = accounts()
-        if (acc.size > 1) {
-            text("Call from", 14f, ink, true)
-            pair(*acc.take(2).mapIndexed { i, _ -> make("SIM ${i + 1}", if (sim == i) purple else 0xFFFFFFFF.toInt(), if (sim == i) 0xFFFFFFFF.toInt() else ink) { sim = i; draw() } }.toTypedArray())
-        }
         val busy = CallService.lines.isNotEmpty()
         if (busy) main("Open the call") { startActivity(Intent(this, CallActivity::class.java)) }
         else {
@@ -165,7 +206,7 @@ class CallActivity : Screen() {
         if (s == null || l.isEmpty()) { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
         box.removeAllViews()
         if (Bridge.step != Bridge.Step.IDLE && Bridge.message.isNotEmpty() && (Bridge.running || Bridge.step == Bridge.Step.FAILED))
-            text(Bridge.message, 22f, when (Bridge.step) { Bridge.Step.JOINED -> green; Bridge.Step.FAILED -> red; else -> purple }, true, 20)
+            text(listOf(Bridge.label, Bridge.message).filter { it.isNotEmpty() }.joinToString("\n"), 22f, when (Bridge.step) { Bridge.Step.JOINED -> green; Bridge.Step.FAILED -> red; else -> purple }, true, 20)
         l.forEach { c ->
             text(CallService.who(c), 20f, ink, true, 18)
             text(stateOf(c) + if (c.parent != null) ", in the merged call" else "", 15f, muted, false, 2)
