@@ -1,8 +1,9 @@
 set -e
 command -v convert >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
 out() { for f in one two three four; do [ -f $f.png ] && convert $f.png -resize 300x -quality 60 $f.jpg && echo "IMG $f $(base64 -w0 $f.jpg)"; done; adb logcat -d | grep -E 'BRGMerge|BRGLine|E AndroidRuntime|FATAL' | cut -c1-230 | tail -45 | sed 's/^/LOG /'; }
-trap out EXIT
-python3 bridge-app/pretend_crm.py & 
+python3 bridge-app/pretend_crm.py >/dev/null 2>&1 </dev/null &
+CRM=$!
+trap 'out; kill $CRM' EXIT
 P=ae.bathtubrepair.merge.smoke
 adb install -r smoke.apk
 for x in CALL_PHONE READ_PHONE_STATE POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x; done
@@ -13,7 +14,7 @@ tapon() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sd
 import sys,re;x=sys.stdin.read()
 m=[n for n in re.findall(r'<node[^>]*>',x) if sys.argv[1] in n][int(sys.argv[2])];a=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]*)\"',m).group(1))));print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1" "$2" | xargs adb shell input tap; }
 incall() { echo "LOG phone state $1: $(adb shell dumpsys telephony.registry | grep -m1 -oE 'mCallState=[0-9]')"; }
-crm() { curl -s localhost:8099/t/$1; }
+crm() { curl -s -m 5 localhost:8099/t/$1; }
 waitfor() { for i in $(seq 1 $2); do crm see | grep -q "\"st\": \"$1\"" && return 0; sleep 1; done; echo "LOG FAIL never reached $1: $(crm see)"; exit 1; }
 tapon 'class="android.widget.EditText"' 0; adb shell input text 12345678; adb shell input keyevent 4; sleep 1; tapon 'text="Connect this phone"' 0; sleep 6
 adb exec-out screencap -p > two.png; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="(Online|Stop taking[^"]*)"' | sed 's/^/LOG sees /'
