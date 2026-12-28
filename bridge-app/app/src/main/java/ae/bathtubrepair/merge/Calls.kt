@@ -167,11 +167,15 @@ object Bridge {
 
     fun removed(s: CallService, c: Call) {
         if (!running) return
-        val why = c.details.disconnectCause?.let { when (it.code) { DisconnectCause.BUSY -> "was busy"; DisconnectCause.REJECTED -> "declined"; DisconnectCause.MISSED -> "did not answer"; else -> "ended the call" } } ?: "ended the call"
+        val cause = c.details.disconnectCause
+        Log.i("BRGMerge", "call over: ${if (c == c1) "person 1" else if (c == c2) "person 2" else "other"} $cause")
+        // The network did not accept the call at all: that is not the same as nobody answering.
+        val network = cause != null && cause.code in listOf(DisconnectCause.ERROR, DisconnectCause.RESTRICTED, DisconnectCause.CONNECTION_MANAGER_NOT_SUPPORTED)
+        val why = cause?.let { when (it.code) { DisconnectCause.BUSY -> "was busy"; DisconnectCause.REJECTED -> "declined"; DisconnectCause.MISSED -> "did not answer"; else -> "ended the call" } } ?: "ended the call"
         when {
             step == Step.JOINED && (c == conf || c == c1 || c == c2) -> { say(Step.DONE, "Call finished"); hangUpOurs() }
-            c == c1 -> { reason = if (step == Step.RING1) "Your phone was not answered." else "You hung up before the client answered."; say(Step.FAILED, "Person 1 $why"); hangUpOurs() }
-            c == c2 -> { reason = if (step == Step.MERGING) "The client hung up." else "The client did not answer."; fail(s, "Person 2 $why. Person 1 is still on the line") }
+            c == c1 -> { reason = if (network && step == Step.RING1) "The office phone could not place the call. Check its signal and balance." else if (step == Step.RING1) "Your phone was not answered." else "You hung up before the client answered."; say(Step.FAILED, "Person 1 $why"); hangUpOurs() }
+            c == c2 -> { reason = if (network && step == Step.RING2) "The call to the client could not be placed. Check the number and the balance." else if (step == Step.MERGING) "The client hung up." else "The client did not answer."; fail(s, "Person 2 $why. Person 1 is still on the line") }
         }
     }
 

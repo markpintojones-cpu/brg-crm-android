@@ -18,6 +18,7 @@ crm() { curl -s -m 5 localhost:8099/t/$1; }
 waitfor() { for i in $(seq 1 $2); do crm see | grep -q "\"st\": \"$1\"" && return 0; sleep 1; done; echo "LOG FAIL never reached $1: $(crm see)"; exit 1; }
 tapon 'class="android.widget.EditText"' 0; adb shell input text 12345678; adb shell input keyevent 4; sleep 1; tapon 'text="Connect this phone"' 0; sleep 6
 adb exec-out screencap -p > two.png; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="(Online|Stop taking[^"]*)"' | sed 's/^/LOG sees /'
+echo "LOG 0. app open, +971 numbers"; crm askplus; sleep 25; echo "LOG $(crm see)"; crm end; sleep 5; incall "after 0"
 echo "LOG 1. request with the app closed and the screen off; the technician ends it in the app"
 adb shell input keyevent 3; sleep 1; adb shell input keyevent 223; sleep 3
 crm ask; waitfor connected 40; incall "joined"; sleep 4; adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 1; adb exec-out screencap -p > three.png
