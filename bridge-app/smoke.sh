@@ -26,7 +26,7 @@ crm end; waitfor ended 15; sleep 3; incall "after End in the app (0 = free)"
 echo "LOG 2. request while the office phone is on its own call"
 adb emu gsm call 0500000051; sleep 4; tapon 'text="Answer"' 0; sleep 3; crm ask; waitfor failed 20; incall "own call still on"; adb emu gsm cancel 0500000051; sleep 4; incall "own call over"
 echo "LOG 3. second team call, ended on the office phone"
-crm ask; waitfor connected 40; adb shell am start -n $P/ae.bathtubrepair.merge.MainActivity >/dev/null; sleep 3; tapon 'text="Open the call"' 0; sleep 2; tapon 'text="End all calls"' 0; waitfor ended 15; sleep 2; incall "after End all"
+crm ask; waitfor connected 40; sleep 2; tapon 'text="End all calls"' 0; waitfor ended 15; sleep 2; incall "after End all"
 adb shell am start -n $P/ae.bathtubrepair.merge.MainActivity >/dev/null; sleep 3; adb exec-out screencap -p > four.png
 echo "LOG crm $(crm see)"
 adb logcat -d > log.txt; grep -E 'BRGMerge' log.txt | sed 's/.*BRGMerge: /STEP /'
